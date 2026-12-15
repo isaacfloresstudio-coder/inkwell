@@ -1,0 +1,221 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>InkWell - minimal navigation options</title>
+<style>
+@font-face{font-family:"PS2P";src:url("../../assets/fonts/PressStart2P-Regular.ttf")}
+@font-face{font-family:"Atk";src:url("../../assets/fonts/AtkinsonHyperlegible-Regular.ttf")}
+@font-face{font-family:"Atk";font-weight:700;src:url("../../assets/fonts/AtkinsonHyperlegible-Bold.ttf")}
+:root{--ink:#211810;--text:#49382f;--muted:#755445;--head:#573527;--paper:#f0dfb5;--paper-hi:#fff6da;--card:#ead7a5;--border:#c49a58;
+--wood:#68452f;--wood-d:#38272a;--wood-s:#4a3122;--gold:#d2a35e;--gold-l:#f4d58a;--on-wood:#f7e5ae;--leaf:#637947;--plum:#8c3b5e;--blue:#3d5a80}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#1b1412;font-family:"Atk","Segoe UI",sans-serif;color:var(--on-wood);padding:28px 32px 40px;width:1420px}
+h1{font-family:"PS2P";font-size:16px;color:var(--gold-l);margin-bottom:10px}
+.intro{font-size:15px;max-width:1300px;line-height:1.5;margin-bottom:22px;color:#e9d7b0}
+.grid{display:grid;grid-template-columns:680px 680px;gap:26px 28px}
+.cell h2{font-family:"PS2P";font-size:10px;color:var(--gold-l);margin-bottom:8px;display:flex;gap:10px;align-items:center}
+.tag{font-family:"PS2P";font-size:7px;padding:4px 6px;border:2px solid var(--ink);color:var(--ink);background:var(--gold)}
+.tag.alt{background:var(--paper)} .tag.now{background:#b9a6a0}
+.frame{width:680px;height:425px;overflow:hidden;border:2px solid var(--ink);box-shadow:4px 4px 0 #0008;position:relative;background:var(--wood-d)}
+.frame>.s{width:1280px;height:800px;transform:scale(.53125);transform-origin:0 0;position:absolute;left:0;top:0;display:flex;flex-direction:column;background:var(--wood-d);color:var(--text)}
+.frame>img{width:100%;height:100%;image-rendering:auto}
+.notes{font-size:13.5px;line-height:1.45;color:#e9d7b0;margin-top:9px;padding-left:16px}
+.notes li{margin-bottom:3px} .notes b{color:var(--gold-l)}
+/* app pieces at 1280x800 */
+.px{font-family:"PS2P";white-space:nowrap}
+.bar{background:var(--wood);border-bottom:2px solid var(--ink);box-shadow:inset 0 2px 0 #805637;height:52px;display:flex;align-items:center;gap:14px;padding:0 16px;flex:none}
+.logo{font-family:"PS2P";font-size:12px;color:var(--ink);background:var(--paper);border:2px solid var(--ink);padding:7px 10px;box-shadow:2px 2px 0 var(--ink)}
+.crumb{font-family:"PS2P";font-size:8px;color:var(--on-wood);display:flex;gap:10px} .crumb b{color:var(--gold-l);font-weight:normal}
+.sp{flex:1}
+.btn{font-family:"PS2P";font-size:8px;color:var(--ink);background:var(--paper);border:2px solid var(--ink);box-shadow:inset -2px -2px 0 var(--border),inset 2px 2px 0 #fff3d0,2px 2px 0 var(--ink);padding:9px 12px;white-space:nowrap}
+.btn.dark{background:var(--wood-s);color:var(--on-wood);box-shadow:inset -2px -2px 0 #2a1d1a,inset 2px 2px 0 #805637,2px 2px 0 var(--ink)}
+.btn.gold{background:var(--gold)} .btn.icon{padding:9px 10px}
+.body{flex:1;display:flex;min-height:0}
+.panel{background:var(--paper);border:2px solid var(--ink);box-shadow:inset -2px -2px 0 var(--border),inset 2px 2px 0 var(--paper-hi),4px 4px 0 #0007}
+/* sidebar */
+.sidebar{width:250px;background:#2f2124;border-right:2px solid var(--ink);display:flex;flex-direction:column;padding:12px 10px;gap:4px;flex:none}
+.sb-h{font-family:"PS2P";font-size:8px;color:#b99b7c;padding:10px 8px 6px}
+.sb-i{display:flex;align-items:center;gap:9px;padding:7px 8px;font-size:15px;color:var(--on-wood);border:2px solid transparent}
+.sb-i .dot{width:12px;height:12px;border:2px solid var(--ink);flex:none}
+.sb-i .n{margin-left:auto;font-family:"PS2P";font-size:7px;color:#b99b7c}
+.sb-i.open{color:var(--gold-l)}
+.sb-p{padding:5px 8px 5px 38px;font-size:14px;color:#e2cfa6;display:flex;gap:8px;align-items:center}
+.sb-p.cur{background:var(--gold);color:var(--ink);border:2px solid var(--ink);font-weight:700}
+.sb-p .st{width:8px;height:8px;border-radius:0;flex:none}
+.st.idea{background:#c9a7d8}.st.draft{background:var(--gold-l)}.st.done{background:#a9c47a}
+.sb-add{margin-top:auto;font-family:"PS2P";font-size:8px;color:#b99b7c;padding:10px 8px;border-top:2px solid #0006}
+/* page */
+.work{flex:1;display:flex;gap:16px;padding:18px;justify-content:center;min-width:0}
+.paper{width:640px;display:flex;flex-direction:column;background:var(--paper)}
+.ph{display:flex;align-items:center;gap:10px;padding:16px 18px 8px}
+.ph .t{font-family:"PS2P";font-size:16px;color:var(--head)}
+.ph .sdot{width:12px;height:12px;border:2px solid var(--ink)}
+.lines{flex:1;font-size:20px;color:var(--text);padding-top:4px;overflow:hidden}
+.ln{display:grid;grid-template-columns:44px 22px 1fr;height:36px;align-items:center;border-bottom:1px solid #9e734d40;margin-right:16px}
+.ln .sy{text-align:right;padding-right:8px;color:var(--muted);font-size:14px}
+.ln .rl{font-weight:700;font-size:14px;text-align:center}
+.ln.sec .tx{color:var(--plum);font-size:17px}
+.ln.cur{background:#f4d58a55}
+.r-A{color:#3d6b8f}.r-B{color:#8c3b5e}.r-C{color:#637947}
+.foot{display:flex;padding:8px 18px;border-top:2px solid var(--border);font-size:13px;color:var(--muted)}
+.foot .ok{margin-left:auto;color:var(--leaf);font-family:"PS2P";font-size:7px}
+.rhymes{width:300px;background:var(--card);padding:14px;display:flex;flex-direction:column;gap:9px}
+.rhymes .h{font-family:"PS2P";font-size:8px;color:var(--muted)}
+.rw{display:flex;flex-wrap:wrap;gap:6px}
+.rw span{background:var(--paper);border:2px solid var(--border);padding:3px 7px;font-size:14px}
+.menu{position:absolute;background:var(--paper-hi);border:2px solid var(--ink);box-shadow:4px 4px 0 #0008;padding:6px;width:270px;z-index:5}
+.mi{display:flex;padding:8px 10px;font-size:15px;color:var(--ink)} .mi .k{margin-left:auto;color:var(--muted);font-size:13px}
+.mi.hl{background:var(--gold-l)} .msep{height:2px;background:#c49a5899;margin:4px 0}
+.scrim{position:absolute;inset:0;background:#0008;z-index:4}
+.pal{position:absolute;left:290px;top:110px;width:700px;z-index:5;background:var(--paper);border:2px solid var(--ink);box-shadow:6px 6px 0 #000a}
+.pal .in{margin:14px;border:2px solid var(--ink);background:var(--paper-hi);padding:12px 14px;font-size:20px;color:var(--ink)}
+.pal .grp{font-family:"PS2P";font-size:7px;color:var(--muted);padding:8px 18px 4px}
+.pal .it{display:flex;gap:12px;padding:9px 18px;font-size:16px;color:var(--text);align-items:baseline}
+.pal .it.hl{background:var(--gold-l)} .pal .it .w{color:var(--muted);font-size:13px;margin-left:auto}
+.pal .it mark{background:#f4d58a;color:var(--ink);padding:0 2px}
+.switch{display:flex;align-items:center;gap:8px;font-family:"PS2P";font-size:9px;color:var(--gold-l);border:2px solid #0006;background:#0002;padding:8px 10px}
+.switch .c{color:var(--on-wood)}
+.callout{position:absolute;z-index:6;font-family:"PS2P";font-size:9px;color:var(--ink);background:var(--gold-l);border:2px solid var(--ink);padding:6px 8px;box-shadow:3px 3px 0 #000a}
+</style></head><body>
+<h1>INKWELL - MINIMAL NAVIGATION OPTIONS</h1>
+<p class="intro">Goal: fewer screens and buttons between you and the page, and switching songs without leaving the page. Each frame is the real 1280x800 layout at half size, using the demo library. <b>A</b> is my recommendation and <b>B</b> is the alternative. The last two frames apply to either one. Pick A or B and tell me which items to keep or drop.</p>
+<div class="grid">
+
+<!-- NOW -->
+<div class="cell"><h2><span class="tag now">NOW</span> TODAY'S PAGE SCREEN</h2>
+<div class="frame"><img src="shots/current_page.png"></div>
+<ul class="notes"><li>Shelf → book → page: switching songs means going back up and down again.</li>
+<li>5 buttons in the top bar, plus a status chip, DELETE and a status bar on the paper.</li></ul></div>
+
+<!-- A -->
+<div class="cell"><h2><span class="tag">A - RECOMMENDED</span> SIDEBAR + QUIET BAR</h2>
+<div class="frame"><div class="s">
+ <div class="bar"><span class="logo">INKWELL</span><span class="crumb">NIGHT DRIVE <b>/ STREETLIGHTS</b></span><span class="sp"></span>
+  <span class="btn dark">CTRL+K  FIND</span><span class="btn gold">RHYMES</span><span class="btn dark icon">...</span></div>
+ <div class="body">
+  <div class="sidebar">
+   <div class="sb-i"><span class="dot" style="background:repeating-linear-gradient(0deg,#e9d7aa 0 3px,#ddc690 3px 5px)"></span>Scratch</div>
+   <div class="sb-h">BOOKS</div>
+   <div class="sb-i open"><span class="dot" style="background:var(--blue)"></span>Night Drive<span class="n">5</span></div>
+   <div class="sb-p cur"><span class="st draft"></span>Streetlights</div>
+   <div class="sb-p"><span class="st idea"></span>Mile Markers</div>
+   <div class="sb-p"><span class="st done"></span>Static</div>
+   <div class="sb-p"><span class="st draft"></span>Gas Station Lights</div>
+   <div class="sb-p"><span class="st idea"></span>Night Drive</div>
+   <div class="sb-i"><span class="dot" style="background:#8c3b5e"></span>Summer EP<span class="n">3</span></div>
+   <div class="sb-i"><span class="dot" style="background:#637947"></span>Poems 2026<span class="n">4</span></div>
+   <div class="sb-i"><span class="dot" style="background:#a0603a"></span>Open Mic<span class="n">2</span></div>
+   <div class="sb-i"><span class="dot" style="background:#5b4a6e"></span>Journal<span class="n">4</span></div>
+   <div class="sb-add">+ PAGE &nbsp;&nbsp; + BOOK</div>
+  </div>
+  <div class="work">
+   <div class="paper panel">
+    <div class="ph"><span class="sdot" style="background:var(--gold-l)"></span><span class="t">Streetlights</span></div>
+    <div class="lines">
+     <div class="ln sec"><span></span><span></span><span class="tx">[Verse 1]</span></div>
+     <div class="ln"><span class="sy">9</span><span class="rl r-A">A</span><span>Streetlights hum like they know my name</span></div>
+     <div class="ln"><span class="sy">9</span><span class="rl r-A">A</span><span>Every window holds a different flame</span></div>
+     <div class="ln"><span class="sy">11</span><span class="rl r-B">B</span><span>I keep my hands in the pockets of the cold</span></div>
+     <div class="ln cur"><span class="sy">9</span><span class="rl r-B">B</span><span>Carry the words that I never told</span></div>
+     <div class="ln"></div>
+     <div class="ln sec"><span></span><span></span><span class="tx">[Chorus]</span></div>
+     <div class="ln"><span class="sy">7</span><span class="rl r-C">C</span><span>So sing it low, sing it slow</span></div>
+     <div class="ln"><span class="sy">10</span><span class="rl r-C">C</span><span>Let the river take what it needs to know</span></div>
+     <div class="ln"><span class="sy">6</span><span class="rl r-C">C</span><span>Sing it low, let it go</span></div>
+     <div class="ln"></div><div class="ln"></div><div class="ln"></div>
+    </div>
+    <div class="foot">142 words<span class="ok">SAVED</span></div>
+   </div>
+   <div class="rhymes panel"><span class="h">RHYMES - TOLD</span>
+    <div class="rw"><span>cold</span><span>gold</span><span>hold</span><span>old</span><span>sold</span><span>rolled</span><span>bold</span><span>fold</span><span>controlled</span></div>
+    <span class="h" style="margin-top:8px">NEAR</span><div class="rw"><span>road</span><span>both</span><span>alone</span><span>stone</span></div></div>
+  </div>
+ </div>
+</div></div>
+<ul class="notes"><li><b>1 Sidebar:</b> Scratch pinned at the top, then your books, with the open book's pages listed underneath. Click any page to open it right there. <b>Ctrl+\</b> hides the sidebar; it hides itself on narrow windows and in focus mode. The shelf remains the home screen.</li>
+<li><b>3 Quiet bar:</b> FIND, RHYMES and <b>...</b> (Section, TapeDeck, History, Focus, Status, Delete).</li>
+<li><b>4 Less on the paper:</b> status is a coloured dot by the title, and the bottom line is "142 words · SAVED".</li></ul></div>
+
+<!-- A: Ctrl+K and the ... menu -->
+<div class="cell"><h2><span class="tag">A</span> CTRL+K ONE BOX + THE ... MENU</h2>
+<div class="frame"><div class="s">
+ <div class="bar"><span class="logo">INKWELL</span><span class="crumb">NIGHT DRIVE <b>/ STREETLIGHTS</b></span><span class="sp"></span>
+  <span class="btn dark">CTRL+K  FIND</span><span class="btn gold">RHYMES</span><span class="btn dark icon">...</span></div>
+ <div class="body"><div class="sidebar" style="opacity:.55"></div><div class="work"><div class="paper panel" style="opacity:.6"></div><div class="rhymes panel" style="opacity:.6"></div></div></div>
+ <div class="scrim"></div>
+ <div class="pal"><div class="in">rive|</div>
+  <div class="grp">PAGES</div>
+  <div class="it hl">Mile Markers <span class="w">Night Drive</span></div>
+  <div class="it">Night Drive <span class="w">Night Drive</span></div>
+  <div class="grp">IN YOUR WORDS</div>
+  <div class="it">Let the <mark>rive</mark>r take what it needs to know <span class="w">Streetlights</span></div>
+  <div class="it">Mile by mile the <mark>rive</mark>r road unwinds <span class="w">Mile Markers</span></div>
+  <div class="grp">ACTIONS</div>
+  <div class="it">New page in Night Drive <span class="w">Ctrl+N</span></div>
+  <div class="it">Open Scratch <span class="w">Ctrl+J</span></div>
+ </div>
+ <div class="menu" style="left:1000px;top:56px"><div class="mi">+ Section<span class="k">Ctrl+1-5</span></div><div class="mi">Link to TapeDeck</div><div class="mi">History<span class="k">Ctrl+H</span></div><div class="mi">Focus<span class="k">F11</span></div><div class="msep"></div><div class="mi">Status: Idea / Draft / Done</div><div class="mi">Move to book...</div><div class="msep"></div><div class="mi" style="color:#a33">Delete page</div></div>
+</div></div>
+<ul class="notes"><li><b>2 One box:</b> Ctrl+K finds page titles, words inside pages and actions. It replaces the separate Jump and Search windows and the shelf's JUMP panel.</li>
+<li>The <b>...</b> menu is open at the right (it would normally show only when clicked).</li></ul></div>
+
+<!-- B -->
+<div class="cell"><h2><span class="tag alt">B - ALTERNATIVE</span> NO SIDEBAR: SWITCH FROM THE TITLE</h2>
+<div class="frame"><div class="s">
+ <div class="bar"><span class="logo">INKWELL</span>
+  <span class="switch">NIGHT DRIVE <span class="c">v</span></span><span class="switch">STREETLIGHTS <span class="c">v</span></span><span class="sp"></span>
+  <span class="btn dark">CTRL+K  FIND</span><span class="btn gold">RHYMES</span><span class="btn dark icon">...</span></div>
+ <div class="body"><div class="work">
+   <div class="paper panel" style="width:760px">
+    <div class="ph"><span class="sdot" style="background:var(--gold-l)"></span><span class="t">Streetlights</span></div>
+    <div class="lines">
+     <div class="ln sec"><span></span><span></span><span class="tx">[Verse 1]</span></div>
+     <div class="ln"><span class="sy">9</span><span class="rl r-A">A</span><span>Streetlights hum like they know my name</span></div>
+     <div class="ln"><span class="sy">9</span><span class="rl r-A">A</span><span>Every window holds a different flame</span></div>
+     <div class="ln"><span class="sy">11</span><span class="rl r-B">B</span><span>I keep my hands in the pockets of the cold</span></div>
+     <div class="ln cur"><span class="sy">9</span><span class="rl r-B">B</span><span>Carry the words that I never told</span></div>
+     <div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div>
+    </div><div class="foot">142 words<span class="ok">SAVED</span></div></div>
+   <div class="rhymes panel"><span class="h">RHYMES - TOLD</span><div class="rw"><span>cold</span><span>gold</span><span>hold</span><span>old</span><span>sold</span></div></div>
+ </div></div>
+ <div class="menu" style="left:356px;top:56px;width:300px"><div class="mi hl">Streetlights<span class="k">draft</span></div><div class="mi">Mile Markers<span class="k">idea</span></div><div class="mi">Static<span class="k">done</span></div><div class="mi">Gas Station Lights<span class="k">draft</span></div><div class="mi">Night Drive<span class="k">idea</span></div><div class="msep"></div><div class="mi">+ New page<span class="k">Ctrl+N</span></div></div>
+</div></div>
+<ul class="notes"><li>The most minimal option: the two crumbs in the bar <i>are</i> the navigation. Click the book name to switch books, or the page name to switch pages, from a drop-down.</li>
+<li>The paper gets more room. The downside is that you don't see the book's other songs at a glance.</li></ul></div>
+
+<!-- Focus -->
+<div class="cell"><h2><span class="tag">A + B</span> 5 FOCUS: ONE KEY (F11), ESC BACK</h2>
+<div class="frame"><div class="s" style="align-items:center;justify-content:center">
+  <div class="paper panel" style="width:760px;height:740px">
+    <div class="ph"><span class="t">Streetlights</span></div>
+    <div class="lines">
+     <div class="ln sec"><span></span><span></span><span class="tx">[Verse 1]</span></div>
+     <div class="ln"><span class="sy">9</span><span class="rl r-A">A</span><span>Streetlights hum like they know my name</span></div>
+     <div class="ln"><span class="sy">9</span><span class="rl r-A">A</span><span>Every window holds a different flame</span></div>
+     <div class="ln"><span class="sy">11</span><span class="rl r-B">B</span><span>I keep my hands in the pockets of the cold</span></div>
+     <div class="ln cur"><span class="sy">9</span><span class="rl r-B">B</span><span>Carry the words that I never told</span></div>
+     <div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div>
+    </div></div>
+</div></div>
+<ul class="notes"><li>F11 hides the sidebar, bar, rhymes and status line and goes full screen. Esc or F11 brings everything back.</li></ul></div>
+
+<!-- Journal -->
+<div class="cell"><h2><span class="tag">A + B</span> 6 LYRIC TOOLS ONLY WHERE THEY HELP</h2>
+<div class="frame"><div class="s">
+ <div class="bar"><span class="logo">INKWELL</span><span class="crumb">JOURNAL <b>/ SATURDAY, DECEMBER 5</b></span><span class="sp"></span><span class="btn dark">CTRL+K  FIND</span><span class="btn dark icon">...</span></div>
+ <div class="body">
+  <div class="sidebar"><div class="sb-i"><span class="dot" style="background:repeating-linear-gradient(0deg,#e9d7aa 0 3px,#ddc690 3px 5px)"></span>Scratch</div><div class="sb-h">BOOKS</div>
+   <div class="sb-i"><span class="dot" style="background:var(--blue)"></span>Night Drive<span class="n">5</span></div>
+   <div class="sb-i open"><span class="dot" style="background:#5b4a6e"></span>Journal<span class="n">4</span></div>
+   <div class="sb-p cur">Sat, Dec 5</div><div class="sb-p">Fri, Dec 4</div><div class="sb-p">Wed, Dec 2</div><div class="sb-p">Tue, Dec 1</div>
+   <div class="sb-add">TODAY &nbsp;&nbsp; + BOOK</div></div>
+  <div class="work"><div class="paper panel" style="width:760px">
+   <div class="ph"><span class="t">Saturday, December 5</span></div>
+   <div class="lines" style="padding:6px 26px;font-size:19px;line-height:36px;background:repeating-linear-gradient(180deg,transparent 0 35px,#9e734d40 35px 36px)">
+    Long day at work today. Drove home with the windows down and the
+    chorus for Streetlights finally landed - "every ending is a road". Want to try
+    it slower tomorrow, maybe drop the second verse a step.</div>
+   <div class="foot">41 words<span class="ok">SAVED</span></div></div></div>
+ </div></div></div>
+<ul class="notes"><li>Journal pages are plain lined paper: no syllable counts, rhyme letters or rhyme panel.</li>
+<li>Lyrics and Poems books keep them, with an on/off switch per book in the book's settings.</li></ul></div>
+
+</div></body></html>

@@ -1,0 +1,5 @@
+# Word data is read line-by-line by the app: keep LF on every checkout.
+data/*.txt text eol=lf
+*.ttf binary
+*.png binary
+*.ico binary

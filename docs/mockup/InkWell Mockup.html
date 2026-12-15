@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>InkWell mockup</title>
+<style>
+@font-face{font-family:"PS2P";src:url("../../assets/fonts/PressStart2P-Regular.ttf")}
+:root{--ink:#211810;--text:#49382f;--muted:#755445;--head:#573527;--paper:#f0dfb5;--card:#ead7a5;--border:#c49a58;
+--wood:#68452f;--wood-d:#38272a;--wood-s:#4a3122;--gold:#d2a35e;--gold-l:#f4d58a;--on-wood:#f7e5ae;--leaf:#637947;--rec:#c8453a;--plum:#8c3b5e;
+--body:"Segoe UI","Open Sans",sans-serif;--write:var(--body)}
+body.f-type{--write:"Courier Prime","Courier New",monospace} body.f-serif{--write:Georgia,"Times New Roman",serif}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#1b1412;overflow:hidden}
+body{font-family:var(--body);color:var(--text)}
+#stage{position:absolute;left:0;top:0;width:1280px;height:800px;transform-origin:0 0;background:var(--wood-d);display:flex;flex-direction:column}
+.px{font-family:"PS2P",monospace;letter-spacing:0;white-space:nowrap}
+.bar{background:var(--wood);border-bottom:2px solid var(--ink);box-shadow:inset 0 -2px 0 var(--wood-s),inset 0 2px 0 #805637;height:48px;display:flex;align-items:center;gap:16px;padding:0 16px}
+.bar .logo{color:var(--gold-l);font-size:16px}
+.crumb{color:var(--on-wood);font-size:8px;display:flex;gap:10px;align-items:center}
+.crumb b{color:var(--gold-l);font-weight:normal}
+.sp{flex:1}
+.btn{font-family:"PS2P";font-size:8px;color:var(--ink);background:var(--paper);border:2px solid var(--ink);box-shadow:inset -2px -2px 0 var(--border),inset 2px 2px 0 #fff3d0,2px 2px 0 var(--ink);padding:9px 12px;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--gold-l)} .btn.gold{background:var(--gold)} .btn.dark{background:var(--wood-s);color:var(--on-wood);box-shadow:inset -2px -2px 0 #2a1d1a,inset 2px 2px 0 #805637,2px 2px 0 var(--ink)}
+.key{font-family:var(--body);font-size:11px;color:var(--muted);border:1px solid var(--border);padding:0 4px;margin-left:6px;background:#fff3d044}
+.main{flex:1;display:flex;gap:16px;padding:16px;min-height:0}
+.panel{background:var(--paper);border:2px solid var(--ink);box-shadow:inset -2px -2px 0 var(--border),inset 2px 2px 0 #fff6da,4px 4px 0 #0007}
+.card{background:var(--card)}
+.label{font-size:8px;color:var(--muted)}
+/* shelf */
+.shelfwrap{flex:1;display:flex;flex-direction:column;gap:16px}
+.shelf{flex:1;background:#4a3122;border:2px solid var(--ink);box-shadow:inset 0 2px 0 #68452f;padding:24px 24px 0;display:flex;flex-direction:column;justify-content:flex-end;position:relative}
+.shelf:after{content:"";position:absolute;left:0;right:0;bottom:0;height:18px;background:var(--wood);border-top:2px solid var(--ink);box-shadow:inset 0 2px 0 #805637}
+.books{display:flex;gap:14px;align-items:flex-end;padding:0 8px 18px;position:relative;z-index:1}
+.spine{width:96px;border:2px solid var(--ink);box-shadow:inset -4px 0 0 #0003,inset 3px 0 0 #fff3,3px 0 0 #0006;display:flex;flex-direction:column;align-items:center;padding:12px 0;gap:10px;cursor:pointer;position:relative}
+.spine:hover{transform:translateY(-8px)} .spine.sel{outline:3px solid var(--gold-l);outline-offset:2px}
+.spine .t{writing-mode:vertical-rl;transform:rotate(180deg);font-family:"PS2P";font-size:16px;color:#fff7e0;flex:1;text-align:left;white-space:nowrap}
+.spine .k{font-family:"PS2P";font-size:8px;background:#0004;color:#fff7e0;padding:3px 4px}
+.spine .n{font-family:"PS2P";font-size:16px;color:#fff7e0}
+.spine.scraps{background:repeating-linear-gradient(0deg,#e9d7aa 0 6px,#ddc690 6px 8px);} .spine.scraps .t,.spine.scraps .n{color:var(--ink)} .spine.scraps .k{color:var(--ink);background:#0001}
+.newspine{width:96px;height:330px;border:2px dashed var(--on-wood);color:var(--on-wood);display:flex;align-items:center;justify-content:center;font-family:"PS2P";font-size:16px;opacity:.7;cursor:pointer}
+.side{width:340px;display:flex;flex-direction:column;gap:16px}
+.list{padding:14px;display:flex;flex-direction:column;gap:4px}
+.row{display:flex;gap:10px;align-items:baseline;padding:8px 8px;border:2px solid transparent;cursor:pointer}
+.row:hover{border-color:var(--border);background:#fff6da66}
+.row .ti{font-weight:600;color:var(--head);font-size:14px;white-space:nowrap}
+.row .pv{color:var(--muted);font-size:13px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .dt{color:var(--muted);font-size:12px;white-space:nowrap}
+.chip{font-family:"PS2P";font-size:6px;padding:4px 5px;border:2px solid var(--ink);white-space:nowrap}
+.c-idea{background:#e8d6f0}.c-draft{background:var(--gold-l)}.c-done{background:#cfe0a8}
+/* book */
+.bookhead{display:flex;align-items:center;gap:16px;padding:18px 20px;border-bottom:2px solid var(--border)}
+.bookhead .bt{font-size:24px;color:var(--head)} .bookhead .note{color:var(--muted);font-size:14px}
+.swatch{width:28px;height:28px;border:2px solid var(--ink)}
+.pages{padding:10px 12px;display:flex;flex-direction:column}
+.prow{display:grid;grid-template-columns:34px 1fr 70px 110px 70px;gap:12px;align-items:center;padding:12px 10px;border-bottom:1px solid #c49a5866;cursor:pointer}
+.prow:hover{background:#fff6da88}
+.prow .no{font-family:"PS2P";font-size:8px;color:var(--muted)} .prow .ti{font-size:16px;font-weight:600;color:var(--head)} .prow .pv{font-size:13px;color:var(--muted);margin-top:3px}
+.prow .wc,.prow .dt{font-size:13px;color:var(--muted);text-align:right}
+/* page */
+.page{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+.pagehead{display:flex;align-items:center;gap:12px;padding:14px 18px 6px 18px}
+.pagehead .pt{font-size:16px;color:var(--head)}
+.lines{flex:1;overflow:hidden;padding:6px 0 0;position:relative;font-family:var(--write)}
+.ln{display:grid;grid-template-columns:58px 24px 1fr;height:38px;align-items:center;border-bottom:1px solid #9e734d40;margin-right:16px}
+.ln .sy{text-align:right;padding-right:10px;color:var(--muted);font-family:var(--body);font-size:15px}
+.ln .rl{font-family:var(--body);font-weight:700;font-size:15px;text-align:center}
+.ln .tx{border-left:2px solid #c8453a77;padding-left:12px;font-size:20px;color:var(--text);height:100%;display:flex;align-items:center;white-space:nowrap}
+.ln.tag .tx{color:var(--plum)} .ln.cur{background:#f4d58a55}
+.ln.ghost .tx{color:#75544588;font-style:italic}
+.caret{display:inline-block;width:2px;height:24px;background:var(--ink);margin-left:1px;animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:0}}
+.status{display:flex;gap:18px;align-items:center;border-top:2px solid var(--border);padding:8px 18px;font-size:13px;color:var(--muted)}
+.saved{color:var(--leaf);font-weight:600}
+.rhymes{width:320px;padding:16px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.rhymes .w{font-size:16px;color:var(--head)}
+.words{display:flex;flex-wrap:wrap;gap:6px}
+.words span{font-size:14px;border:2px solid var(--border);background:var(--paper);padding:3px 7px;cursor:pointer}
+.words span:hover{border-color:var(--ink);background:var(--gold-l)}
+.tabs{display:flex;gap:6px}
+.focus .main{justify-content:center;background:#2a1d1a}
+.focus .page{flex:0 0 820px}
+/* modal */
+.scrim{position:absolute;inset:0;background:#0009;display:flex;align-items:center;justify-content:center}
+.modal{width:520px;padding:22px;display:flex;flex-direction:column;gap:16px}
+.field{background:#fff6da;border:2px solid var(--ink);padding:10px 12px;font-size:18px;color:var(--ink)}
+.opts{display:flex;gap:8px}
+.opt{flex:1;padding:12px;border:2px solid var(--ink);background:var(--paper);text-align:center;font-family:"PS2P";font-size:8px;line-height:1.8;cursor:pointer}
+.opt.on{background:var(--gold);box-shadow:inset 2px 2px 0 #f4d58a}
+.opt small{display:block;font-family:var(--body);font-size:12px;color:var(--muted);margin-top:4px;line-height:1.3}
+.cols{display:flex;gap:8px}.col{width:34px;height:34px;border:2px solid var(--ink);cursor:pointer}.col.on{outline:3px solid var(--gold-l);outline-offset:2px}
+.hist .hrow{display:flex;justify-content:space-between;padding:9px 10px;border-bottom:1px solid #c49a5866;font-size:14px}
+.hist .hrow.on{background:var(--gold-l);border:2px solid var(--ink)}
+.diff{font-family:var(--write);font-size:20px;line-height:2;padding:8px 22px;flex:1}
+.diff del{background:#f3b8ab;text-decoration:line-through} .diff ins{background:#cfe0a8;text-decoration:none}
+#tweaks{position:fixed;right:10px;bottom:10px;background:#fff;border:2px solid #000;padding:8px;font:12px sans-serif;display:flex;gap:6px;flex-wrap:wrap;max-width:360px}
+#tweaks a{padding:3px 6px;border:1px solid #999;color:#000;text-decoration:none}
+.clean #tweaks{display:none} .clean .caret{animation:none}
+</style></head><body>
+<div id="stage"></div>
+<div id="tweaks"></div>
+<script>
+const RH={"slow": {"perfect": ["ago", "although", "below", "blow", "doe", "flow", "go", "grow", "hello", "know", "low", "no", "oh", "owe", "row", "show", "so", "though", "throw", "glow", "ho", "pro", "snow", "toe"], "near": ["alone", "approach", "boat", "both", "broke", "chose", "close", "closed", "code", "codes", "cold", "compose", "composed", "control", "controlled", "controls", "cope", "devote", "devotes", "don't", "drove", "float", "floats", "flown"]}, "name": {"perfect": ["aim", "became", "blame", "came", "claim", "frame", "game", "same", "shame", "fame", "flame", "overcame", "proclaim", "reclaim", "rename", "tame", "acclaim", "aflame", "dame", "defame", "disclaim", "exclaim", "inflame", "lame"], "near": ["campaign", "chain", "complain", "contain", "domain", "explain", "gain", "lain", "main", "maintain", "obtain", "pain", "plain", "plane", "rain", "remain", "retain", "train", "arcane", "attain", "brain", "champagne", "constrain", "drain"]}, "cold": {"perfect": ["controlled", "hold", "old", "sold", "told", "bold", "fold", "gold", "mold", "rolled", "behold", "bowled", "cajoled", "consoled", "doled", "enrolled", "extolled", "foretold", "holed", "paroled", "patrolled", "polled", "scold", "strolled"], "near": ["boat", "broke", "closed", "code", "composed", "cope", "devote", "don't", "float", "folk", "hope", "hoped", "host", "imposed", "joke", "load", "mode", "most", "note", "opposed", "owed", "post", "proposed", "quote"]}, "know": {"perfect": ["ago", "although", "below", "blow", "doe", "flow", "go", "grow", "hello", "low", "no", "oh", "owe", "row", "show", "slow", "so", "though", "throw", "glow", "ho", "pro", "snow", "toe"], "near": ["alone", "approach", "boat", "both", "broke", "chose", "close", "closed", "code", "codes", "cold", "compose", "composed", "control", "controlled", "controls", "cope", "devote", "devotes", "don't", "drove", "float", "floats", "flown"]}, "road": {"perfect": ["code", "load", "mode", "owed", "showed", "decode", "encode", "explode", "flowed", "glowed", "node", "overrode", "rode", "slowed", "toad", "unload", "abode", "bestowed", "bode", "corrode", "crowed", "erode", "forebode", "goad"], "near": ["boat", "broke", "closed", "cold", "composed", "controlled", "cope", "devote", "don't", "float", "folk", "hold", "hope", "hoped", "host", "imposed", "joke", "most", "note", "old", "opposed", "post", "proposed", "quote"]}, "flame": {"perfect": ["aim", "became", "blame", "came", "claim", "frame", "game", "name", "same", "shame", "fame", "overcame", "proclaim", "reclaim", "rename", "tame", "acclaim", "aflame", "dame", "defame", "disclaim", "exclaim", "inflame", "lame"], "near": ["campaign", "chain", "complain", "contain", "domain", "explain", "gain", "lain", "main", "maintain", "obtain", "pain", "plain", "plane", "rain", "remain", "retain", "train", "arcane", "attain", "brain", "champagne", "constrain", "drain"]}};
+const Q=new URLSearchParams(location.search);
+const state=Q.get("state")||"shelf";
+if(Q.get("clean"))document.body.classList.add("clean");
+document.body.classList.add("f-"+(Q.get("font")||"sans"));
+const BOOKS=[
+ {t:"SCRAPS",k:"LINES",n:1,c:"",scraps:1,h:330},
+ {t:"NIGHT DRIVE",k:"LYRICS",n:7,c:"#3d5a80",h:470},
+ {t:"SUMMER EP",k:"LYRICS",n:4,c:"#8a5a2b",h:430},
+ {t:"OPEN MIC",k:"LYRICS",n:11,c:"#637947",h:490},
+ {t:"POEMS 2026",k:"POEMS",n:23,c:"#8c3b5e",h:450},
+ {t:"JOURNAL",k:"JOURNAL",n:41,c:"#4f6d7a",h:460}];
+const PAGES=[["Streetlights","Streetlights hum like they know my name","draft",112,"today 14:32"],
+ ["Night Drive","Headlights cut the fog in two","draft",188,"yesterday"],["Mile Markers","Counting down the white lines","idea",34,"Dec 2"],
+ ["Static","Radio static, your voice in between","done",204,"Nov 28"],["Overpass","","idea",12,"Nov 27"],["Gas Station Lights","Fluorescent halo, two a.m.","draft",96,"Nov 20"],["Home By Morning","We'll be home by morning, love","done",176,"Nov 14"]];
+const LYR=[["[Verse 1]","","",1],["Streetlights hum like they know my name","8","A"],["Every window holds a different flame","9-11","A"],["I keep my hands in the pockets of the cold","11","B"],["Carry the words that I never told","9","B"],["","",""],["[Chorus]","","",1],["So sing it low, sing it slow","7","A",0,1],["Let the river take what it needs to know","10","A"],["Sing it low, let it go","6","A"],["Every ending is a road","6-7","B"],["","",""],["[Verse 2]","","",1],["Mile by mile the radio fades","8","A"],["","",""],["[Chorus]","","",1,0,1]];
+const SC={A:"#8a5a2b",B:"#637947",C:"#3d5a80"};
+const S=document.getElementById("stage");
+function topBar(crumbs,right){return `<div class="bar"><span class="px logo">INKWELL</span><span class="crumb px">${crumbs}</span><span class="sp"></span>${right||""}</div>`}
+function chip(s){return `<span class="chip c-${s}">${s.toUpperCase()}</span>`}
+function shelf(){
+ const sp=BOOKS.map((b,i)=>`<div class="spine ${b.scraps?"scraps":""} ${i==1?"sel":""}" style="height:${b.h}px;${b.c?"background:"+b.c:""}" onclick="go('book')"><span class="k">${b.k}</span><span class="t">${b.t}</span><span class="n">${b.n}</span></div>`).join("");
+ const rec=PAGES.slice(0,5).map((p,i)=>`<div class="row" onclick="go('page')"><span class="ti">${p[0]}</span><span class="pv">${i==4?"Scraps":"Night Drive"}</span><span class="dt">${p[4]}</span></div>`).join("");
+ return topBar("<b>SHELF</b>",`<button class="btn" onclick="go('newbook')">+ BOOK</button><button class="btn gold" onclick="go('page')">+ PAGE<span class="key">N</span></button>`)+
+ `<div class="main"><div class="shelfwrap"><div class="shelf"><div class="books">${sp}<div class="newspine" onclick="go('newbook')">+</div></div></div></div>
+ <div class="side"><div class="panel list"><div class="px label" style="margin-bottom:6px">PICK UP WHERE YOU LEFT OFF</div>${rec}</div>
+ <div class="panel card list"><div class="px label" style="margin-bottom:6px">JUMP</div>
+ <div class="row"><span class="ti" style="font-weight:400">Find a page by title</span><span class="sp"></span><span class="key">Ctrl+K</span></div>
+ <div class="row"><span class="ti" style="font-weight:400">Search every book</span><span class="sp"></span><span class="key">Ctrl+Shift+F</span></div>
+ <div class="row" onclick="go('page')"><span class="ti" style="font-weight:400">Jot a line in Scraps</span><span class="sp"></span><span class="key">Ctrl+J</span></div></div></div></div>`}
+function book(){
+ const rows=PAGES.map((p,i)=>`<div class="prow" onclick="go('page')"><span class="no">${String(i+1).padStart(2,"0")}</span><div><div class="ti">${p[0]}</div><div class="pv">${p[1]||"<i>empty</i>"}</div></div>${chip(p[2])}<span class="wc">${p[3]} words</span><span class="dt">${p[4]}</span></div>`).join("");
+ return topBar(`<a onclick="go('shelf')" style="cursor:pointer">SHELF</a> / <b>NIGHT DRIVE</b>`,`<button class="btn dark">BOOK SETTINGS</button><button class="btn gold" onclick="go('page')">+ PAGE<span class="key">N</span></button>`)+
+ `<div class="main"><div class="panel" style="flex:1;display:flex;flex-direction:column"><div class="bookhead"><span class="swatch" style="background:#3d5a80"></span><span class="px bt">NIGHT DRIVE</span><span class="chip" style="background:#fff6da">LYRICS</span><span class="note">Album, winter 2026 - drag to reorder the tracklist</span></div><div class="pages">${rows}</div></div></div>`}
+function lines(){return LYR.map(l=>{const [t,sy,rl,tag,cur,ghost]=l;
+ const txt=ghost?"[Chorus] &nbsp;so sing it low, sing it slow ... (repeats)":t;
+ return `<div class="ln ${tag?"tag":""} ${cur?"cur":""} ${ghost?"ghost":""}"><span class="sy">${sy}</span><span class="rl" style="color:${SC[rl]||"inherit"}">${rl}</span><span class="tx">${txt}${cur?'<span class="caret"></span>':""}</span></div>`}).join("")}
+function rhymePanel(w){const r=RH[w];return `<div class="panel card rhymes"><div style="display:flex;align-items:center"><span class="px label">RHYMES</span><span class="sp"></span><span class="key">Ctrl+R</span></div>
+ <div class="px w">${w.toUpperCase()}</div><div style="font-size:13px;color:var(--muted)">1 syllable &middot; line ends with it &middot; click a word to insert</div>
+ <div class="px label">PERFECT</div><div class="words">${r.perfect.slice(0,20).map(x=>`<span>${x}</span>`).join("")}</div>
+ <div class="px label">NEAR</div><div class="words">${r.near.slice(0,16).map(x=>`<span>${x}</span>`).join("")}</div></div>`}
+function page(focus){
+ const head=`<div class="pagehead"><span class="px pt">STREETLIGHTS</span>${chip("draft")}<span class="sp"></span>${focus?"":'<button class="btn">HISTORY</button><button class="btn">[ ] SECTION<span class="key">Ctrl+1-5</span></button>'}</div>`;
+ const st=`<div class="status"><span>112 words</span><span>16 lines</span><span>4 sections</span><span class="sp"></span><span>syllables: <b>9-11</b> = sung short (ev'ry) to spoken</span><span class="saved">SAVED</span></div>`;
+ return (focus?"":topBar(`<a onclick="go('shelf')" style="cursor:pointer">SHELF</a> / <a onclick="go('book')" style="cursor:pointer">NIGHT DRIVE</a> / <b>STREETLIGHTS</b>`,`<button class="btn dark">FOCUS<span class="key" style="color:var(--on-wood)">F11</span></button>`))+
+ `<div class="main"><div class="panel page">${head}<div class="lines">${lines()}</div>${st}</div>${focus?"":rhymePanel("slow")}</div>`}
+function newbook(){return shelf()+`<div class="scrim"><div class="panel modal"><span class="px" style="font-size:16px;color:var(--head)">NEW BOOK</span>
+ <div><div class="px label" style="margin-bottom:8px">TITLE</div><div class="field">Winter Sessions<span class="caret" style="height:20px"></span></div></div>
+ <div><div class="px label" style="margin-bottom:8px">KIND</div><div class="opts"><div class="opt on">LYRICS<small>syllables, rhymes, sections</small></div><div class="opt">POEMS<small>syllables + rhymes, no sections</small></div><div class="opt">JOURNAL<small>a page per day + calendar</small></div></div></div>
+ <div><div class="px label" style="margin-bottom:8px">COLOUR</div><div class="cols">${["#3d5a80","#8a5a2b","#637947","#8c3b5e","#4f6d7a","#b5651d","#6b4f8a","#2f6f5e"].map((c,i)=>`<span class="col ${i==6?"on":""}" style="background:${c}"></span>`).join("")}</div></div>
+ <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn" onclick="go('shelf')">CANCEL</button><button class="btn gold" onclick="go('book')">CREATE</button></div></div></div>`}
+function history(){return topBar(`SHELF / NIGHT DRIVE / STREETLIGHTS / <b>HISTORY</b>`,`<button class="btn" onclick="go('page')">BACK TO PAGE</button>`)+
+ `<div class="main"><div class="panel hist" style="width:320px;padding:14px"><div class="px label" style="margin-bottom:10px">SNAPSHOTS (LAST 30)</div>
+ ${[["today 14:32","current"],["today 14:02","+2 lines"],["yesterday 22:47","chorus rewritten"],["Dec 3 21:10","first draft"]].map((h,i)=>`<div class="hrow ${i==2?"on":""}"><span>${h[0]}</span><span style="color:var(--muted)">${h[1]}</span></div>`).join("")}</div>
+ <div class="panel" style="flex:1;display:flex;flex-direction:column"><div class="pagehead"><span class="px pt">YESTERDAY 22:47</span><span class="sp"></span><button class="btn gold">RESTORE THIS VERSION</button></div>
+ <div class="diff">[Chorus]<br>So sing it low, sing it slow<br>Let the river take <del>whatever it wants</del><ins>what it needs to know</ins><br><del>And we'll never let it show</del><ins>Sing it low, let it go</ins><br>Every ending is a road</div>
+ <div class="status">Restoring keeps a snapshot of the current text first, so nothing is lost.</div></div></div>`}
+const VIEWS={shelf,book,page:()=>page(false),focus:()=>page(true),newbook,history};
+function go(s){const p=new URLSearchParams(location.search);p.set("state",s);location.search=p.toString()}
+document.fonts.ready.then(()=>{S.innerHTML=(VIEWS[state]||shelf)();if(state=="focus")document.body.classList.add("focus");fit();});
+function fit(){const k=Math.min(innerWidth/1280,innerHeight/800);S.style.transform=`scale(${k>=1?Math.floor(k):k})`}
+addEventListener("resize",fit);
+document.getElementById("tweaks").innerHTML=Object.keys(VIEWS).map(v=>`<a href="?state=${v}&font=${Q.get("font")||"sans"}">${v}</a>`).join("")+" | font: "+["sans","type","serif"].map(f=>`<a href="?state=${state}&font=${f}">${f}</a>`).join("");
+</script></body></html>
