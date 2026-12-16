@@ -14,7 +14,8 @@ extends Control
 
 const SAVE_DELAY := 0.4
 const SNAPSHOT_EVERY_MS := 10 * 60 * 1000
-const DEFAULT_SETTINGS := {"font": "sans", "size": 20, "spellcheck": true, "pocketlog": true, "ui_scale": 0.0, "sidebar": true}
+const UPDATE_REPO := "inkwell"   # GitHub repo checked by Settings > ABOUT > UPDATES
+const DEFAULT_SETTINGS := {"check_updates": false, "font": "sans", "size": 20, "spellcheck": true, "pocketlog": true, "ui_scale": 0.0, "sidebar": true}
 ## Display sizes offered (0 = AUTO: follow Windows' display scaling, e.g. 200% on a 4K/QHD+ laptop).
 const UI_SCALES := [1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]
 const BASE_SIZE := Vector2(1280, 800)   # logical window size at 100%
@@ -157,6 +158,8 @@ func _ready() -> void:
 					b.pressed.emit())
 	if not shot.is_empty():
 		_shot.call_deferred(shot)
+	elif root_override.is_empty() and setting("check_updates") and DisplayServer.get_name() != "headless":
+		check_updates.call_deferred(true)
 
 
 func _shot(path: String) -> void:
@@ -884,16 +887,77 @@ func about_section(v: VBoxContainer) -> void:
 	v.add_child(rule)
 	v.add_child(InkUI.px("ABOUT", 8, InkUI.MUTED))
 	var version := str(ProjectSettings.get_setting("application/config/version", ""))
-	var about := InkUI.label("%s%s  ·  © 2026 Isaac Flores  ·  free and open source (MIT licence). No accounts, and nothing is sent over the internet." % ["InkWell", (" " + version) if not version.is_empty() else ""], 14, InkUI.TEXT)
+	var about := InkUI.label("%s%s  ·  © 2026 Isaac Flores  ·  free and open source (MIT licence). No accounts and no tracking; the only internet use is the optional update check below." % ["InkWell", (" " + version) if not version.is_empty() else ""], 14, InkUI.TEXT)
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(about)
+	if not OS.has_feature("mobile"):   # (updates are Windows downloads)
+		v.add_child(InkUI.px("UPDATES", 8, InkUI.MUTED))
+		v.add_child(_choice_row([true, false], ["CHECK WHEN INKWELL STARTS", "DON'T CHECK"], "check_updates", func(): pass))
+		var uh := InkUI.label("Asks GitHub for the latest version number, and tells you when there's a newer one. Nothing else is sent.", 14, InkUI.MUTED)
+		uh.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(uh)
 	var row := InkUI.hbox(10)
 	var lic := InkUI.button("LICENSES")
 	lic.name = "AboutLicenses"
 	lic.pressed.connect(licenses_dialog)
 	row.add_child(lic)
+	if not OS.has_feature("mobile"):
+		var now := InkUI.button("CHECK NOW")
+		now.name = "AboutCheckUpdates"
+		now.pressed.connect(func(): check_updates(false))
+		row.add_child(now)
 	row.add_child(InkUI.spacer())
 	v.add_child(row)
+
+
+## Ask GitHub for the latest release (Settings > ABOUT > UPDATES). quiet: say nothing unless there
+## is a newer version (the check at start); otherwise also report "up to date" or the problem.
+func check_updates(quiet: bool) -> void:
+	var u: AppUpdate = get_node_or_null("AppUpdate")
+	if u == null:
+		u = AppUpdate.new(UPDATE_REPO)
+		add_child(u)
+	if not quiet:
+		flash("Checking for updates...")
+	u.checked.connect(func(latest: String, url: String, newer: bool, error: String):
+		if newer:
+			show_update_notice(latest, url)
+		elif quiet:
+			return
+		elif not error.is_empty():
+			flash("Couldn't check for updates: %s." % error)
+		else:
+			flash("InkWell %s is the latest version." % AppUpdate.current_version()), CONNECT_ONE_SHOT)
+	u.check()
+
+
+## Bottom-right card: "<App> 0.2.0 is available" with DOWNLOAD (opens the release page) and LATER.
+func show_update_notice(latest: String, url: String) -> void:
+	var old := get_node_or_null("UpdateNotice")
+	if old != null:
+		old.free()
+	var card := InkUI.panel(InkUI.GOLD_LIGHT, 12)
+	card.name = "UpdateNotice"
+	card.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	card.offset_right = -24
+	card.offset_bottom = -24
+	var row := InkUI.hbox(12)
+	var text := InkUI.label("InkWell %s is available (you have %s)." % [latest, AppUpdate.current_version()], 14, InkUI.INK)
+	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(text)
+	var get_it := InkUI.button("DOWNLOAD", "gold")
+	get_it.name = "UpdateDownload"
+	get_it.pressed.connect(func():
+		OS.shell_open(url)
+		card.queue_free())
+	row.add_child(get_it)
+	var later := InkUI.button("LATER")
+	later.pressed.connect(card.queue_free)
+	row.add_child(later)
+	card.add_child(row)
+	add_child(card)
 
 
 ## The app's licence and every third-party notice: LICENSE.txt + THIRD_PARTY_NOTICES.txt, shipped
