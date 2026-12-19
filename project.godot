@@ -28,3 +28,7 @@ textures/vram_compression/import_etc2_astc=true
 
 renderer/rendering_method="gl_compatibility"
 textures/canvas_textures/default_texture_filter=0
+
+[input_devices]
+
+pointing/android/enable_long_press_as_right_click=true

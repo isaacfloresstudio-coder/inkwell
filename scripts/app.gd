@@ -851,12 +851,12 @@ func settings_dialog() -> void:
 	v.add_child(InkUI.px("SPELLCHECK", 8, InkUI.MUTED))
 	v.add_child(_choice_row([true, false], ["ON", "OFF"], "spellcheck", refresh))
 	var n := words.user_words.size()
-	var dl := InkUI.label("Your dictionary: %d word%s (right-click a red word -> Add to dictionary)" % [n, "" if n == 1 else "s"], 14, InkUI.MUTED)
+	var dl := InkUI.label("Your dictionary: %d word%s (%s a red word -> Add to dictionary)" % [n, "" if n == 1 else "s", "long-press" if AppPhone.is_phone() else "right-click"], 14, InkUI.MUTED)
 	dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(dl)
 	v.add_child(InkUI.px("POCKETLOG", 8, InkUI.MUTED))
 	v.add_child(_choice_row([true, false], ["SHARE WRITING DAYS", "OFF"], "pocketlog", refresh))
-	var pl := InkUI.label("Shares days, minutes and word counts with PocketLog (for XP) via Documents\\PocketLog Inbox\\InkWell.plpack - never your words.", 14, InkUI.MUTED)
+	var pl := InkUI.label("Shares days, minutes and word counts with PocketLog (for XP) via Documents/PocketLog Inbox/InkWell.plpack - never your words.", 14, InkUI.MUTED)
 	pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(pl)
 	v.add_child(InkUI.px("LIBRARY FOLDER", 8, InkUI.MUTED))
