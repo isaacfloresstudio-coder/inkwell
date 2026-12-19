@@ -111,7 +111,7 @@ func run() -> void:
 		if app.editor.get_line(app.editor.get_caret_line()) != "[Chorus]":
 			fail("the key bar types [ ] (%s)" % app.editor.get_line(app.editor.get_caret_line()))
 		app.editor.set_caret_line(1)
-		app.editor.set_caret_column(10)
+		app.editor.set_caret_column(app.editor.get_line(1).find("name") + 2)
 		await tap(app.find_child("RhymesButton", true, false))
 		await frames(4)
 		var rs: Control = app.find_child("RhymeSide", true, false)
@@ -119,6 +119,9 @@ func run() -> void:
 			fail("RHYMES opens the rhyme sheet")
 		else:
 			await fits("the rhyme sheet")
+			var chips := app.rhyme_box.find_children("*", "Button", true, false)
+			if chips.is_empty() or chips.any(func(b): return b.size.x < 50 or b.size.y < 50):
+				fail("rhyme chips have a 50 x 50 minimum on phones")
 			if app.editor.size.y < 120:
 				fail("the page keeps room beside the rhyme sheet (%d)" % app.editor.size.y)
 	app.open_history()

@@ -159,7 +159,10 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 				if is_instance_valid(side):
 					side.custom_minimum_size.y = clampf(app.root_box.size.y * 0.3, 90.0, 260.0)
 			app.root_box.resized.connect(fit_sheet)
-			side.tree_exiting.connect(func(): app.root_box.resized.disconnect(fit_sheet))
+			var host := app.root_box
+			side.tree_exiting.connect(func():
+				if is_instance_valid(host) and host.resized.is_connected(fit_sheet):
+					host.resized.disconnect(fit_sheet))
 			fit_sheet.call()
 		else:
 			side.custom_minimum_size.x = 320
@@ -274,9 +277,12 @@ static func _refresh_rhymes(app: InkApp) -> void:
 		for w in group[1]:
 			var b := Button.new()
 			b.text = w
+			if AppPhone.is_phone():
+				# 50 logical units at 2.7x = 135 physical pixels on the audit phone.
+				b.custom_minimum_size = Vector2(50, 50)
 			b.focus_mode = Control.FOCUS_NONE
 			b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-			b.add_theme_font_size_override("font_size", 14)
+			b.add_theme_font_size_override("font_size", 16 if AppPhone.is_phone() else 14)
 			b.add_theme_color_override("font_color", InkUI.TEXT)
 			b.add_theme_color_override("font_hover_color", InkUI.INK)
 			b.add_theme_stylebox_override("normal", InkUI.pad_box(InkUI.PAPER, InkUI.BORDER, 7, 3))
