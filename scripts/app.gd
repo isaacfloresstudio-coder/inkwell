@@ -671,7 +671,65 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	_handle_key(event)
 
 
+## Phone: a drag that starts on a button inside a scroll area scrolls it (buttons swallow the
+## touch, so the ScrollContainer never sees the drag). Once the finger has moved, the button's
+## press is cancelled (a release far off-screen) and the scroll takes over.
+var _btn_drag_press: InputEventMouseButton
+var _btn_drag_scroll: ScrollContainer
+var _btn_drag_active := false
+var _btn_drag_replaying := false
+
+
+func _button_drag_scroll(event: InputEvent) -> void:
+	if _btn_drag_replaying:
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_btn_drag_press = event.duplicate()
+			_btn_drag_active = false
+			_btn_drag_scroll = null
+			var c := get_viewport().gui_get_hovered_control()
+			var on_button := false
+			while c != null:
+				if c is BaseButton:
+					on_button = true
+				if c is ScrollContainer and on_button and c.get_v_scroll_bar().max_value > c.size.y + 1.0:
+					_btn_drag_scroll = c
+					break
+				c = c.get_parent() as Control
+		else:
+			if _btn_drag_active:
+				get_viewport().set_input_as_handled()
+			_btn_drag_press = null
+			_btn_drag_scroll = null
+			_btn_drag_active = false
+	elif event is InputEventMouseMotion and _btn_drag_press != null and is_instance_valid(_btn_drag_scroll):
+		if not _btn_drag_active and absf(event.position.y - _btn_drag_press.position.y) > 14.0:
+			_btn_drag_active = true
+			# Buttons fire on release if the finger is still "inside" - which only a move updates.
+			var away := InputEventMouseMotion.new()
+			away.button_mask = MOUSE_BUTTON_MASK_LEFT
+			away.position = Vector2(-10000, -10000)
+			away.global_position = away.position
+			var cancel := InputEventMouseButton.new()
+			cancel.button_index = MOUSE_BUTTON_LEFT
+			cancel.pressed = false
+			cancel.position = away.position
+			cancel.global_position = away.position
+			_btn_drag_replaying = true
+			get_viewport().push_input(away, true)
+			get_viewport().push_input(cancel, true)
+			_btn_drag_replaying = false
+		if _btn_drag_active:
+			_btn_drag_scroll.scroll_vertical -= int(round(event.relative.y))
+			get_viewport().set_input_as_handled()
+
+
 func _input(event: InputEvent) -> void:
+	if AppPhone.is_phone() and (event is InputEventMouseButton or event is InputEventMouseMotion):
+		_button_drag_scroll(event)
+		if get_viewport().is_input_handled():
+			return
 	# Shortcuts must work while the editor has focus, so catch Ctrl/F11/Esc here.
 	if event is InputEventKey and event.pressed and not event.echo and (event.ctrl_pressed or event.keycode in [KEY_F11, KEY_ESCAPE]):
 		if _handle_key(event):
