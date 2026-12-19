@@ -58,6 +58,8 @@ var forced_size := BASE_SIZE   # --size=<w>x<h> logical window size with --ui-sc
 
 
 func _ready() -> void:
+	if AppPhone.is_phone():
+		get_tree().node_added.connect(func(n: Node): _touch_scroll_through.call_deferred(n))
 	InkUI.init_fonts()
 	theme = Theme.new()
 	theme.default_font = InkUI.body_font
@@ -1599,3 +1601,21 @@ func top_bar(crumbs: Array, buttons: Array) -> Control:
 			pair[0].visible = false
 			pair[1].visible = false)
 	return bar
+
+## Phone: a drag that starts on a card (panel, colour block) inside a scroll area scrolls it. Those
+## controls stop touches by default, so the ScrollContainer never saw the drag. Anything that
+## handles its own taps (gui_input connected), and dialog panels (not inside a scroll), keep STOP.
+func _touch_scroll_through(n: Node) -> void:
+	if not is_instance_valid(n) or not (n is PanelContainer or n is Panel or n is ColorRect or n is TextureRect):
+		return
+	var c := n as Control
+	if c.mouse_filter != Control.MOUSE_FILTER_STOP or not c.get_signal_connection_list("gui_input").is_empty():
+		return
+	var p := c.get_parent()
+	while p != null:
+		if p is ScrollContainer:
+			c.mouse_filter = Control.MOUSE_FILTER_PASS
+			return
+		if p.has_meta("overlay"):
+			return
+		p = p.get_parent()

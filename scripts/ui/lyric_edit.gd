@@ -46,6 +46,8 @@ func _init(word_data: InkWords = null) -> void:
 
 
 func _ready() -> void:
+	if AppPhone.is_phone():
+		_drag.attach(self)
 	wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	add_theme_constant_override("line_spacing", 12)
 	add_theme_color_override("font_color", InkUI.TEXT)
@@ -133,7 +135,13 @@ func _draw() -> void:
 	_draw_tag_ghost(font, fsize)
 
 
+var _drag := PhoneDragScroll.new()
+
+
 func _gui_input(event: InputEvent) -> void:
+	if AppPhone.is_phone() and _drag.handle(self, event):
+		accept_event()
+		return
 	if event is InputEventKey and event.pressed and event.keycode == KEY_TAB \
 			and not (event.shift_pressed or event.ctrl_pressed or event.alt_pressed or event.meta_pressed):
 		if accept_tag():
