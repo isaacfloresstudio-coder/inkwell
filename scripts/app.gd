@@ -905,7 +905,7 @@ func settings_dialog() -> void:
 		for f in [1.0, 1.5, 2.0, 2.5]:
 			labels.append("%d%%" % roundi(f * 100.0))
 		v.add_child(_choice_row([0.0, 1.0, 1.5, 2.0, 2.5], labels, "ui_scale", func(): apply_ui_scale()))
-		var hint := InkUI.label("Everything, menus included. AUTO follows Windows' display scaling. Ctrl+= / Ctrl+- / Ctrl+0 anywhere.", 14, InkUI.MUTED)
+		var hint := InkUI.label("Everything, menus included. AUTO follows your display scaling. Ctrl+= / Ctrl+- / Ctrl+0 anywhere.", 14, InkUI.MUTED)
 		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(hint)
 	v.add_child(InkUI.px("SPELLCHECK", 8, InkUI.MUTED))
@@ -950,7 +950,7 @@ func about_section(v: VBoxContainer) -> void:
 	var about := InkUI.label("%s%s  ·  © 2026 Isaac Flores  ·  free and open source (MIT licence). No accounts and no tracking; the only internet use is the optional update check below." % ["InkWell", (" " + version) if not version.is_empty() else ""], 14, InkUI.TEXT)
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(about)
-	if not OS.has_feature("mobile"):   # (updates are Windows downloads)
+	if not OS.has_feature("mobile"):   # Opens the desktop release page.
 		v.add_child(InkUI.px("UPDATES", 8, InkUI.MUTED))
 		v.add_child(_choice_row([true, false], ["CHECK WHEN INKWELL STARTS", "DON'T CHECK"], "check_updates", func(): pass))
 		var uh := InkUI.label("Asks GitHub for the latest version number, and tells you when there's a newer one. Nothing else is sent.", 14, InkUI.MUTED)
