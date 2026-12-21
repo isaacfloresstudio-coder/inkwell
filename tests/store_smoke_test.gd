@@ -124,7 +124,7 @@ func _initialize() -> void:
 	OS.delay_msec(20)   # same second: order must still be newest first
 	s3.snapshot(b3, hp.id)
 	var hist := s3.history(b3, hp.id)
-	check(hist.size() == 2 and InkStore._parse_page(InkStore.read_text(hist[0].path)).body.ends_with("line three"), "history newest first, even within one second: %s" % hist.map(func(h): return str(h.path).get_file()))
+	check(hist.size() == 2 and InkStore._parse_page(InkStore.read_text(hist[0].path)).body.ends_with("line three"), "history newest first, even within one second: %s" % [hist.map(func(h): return str(h.path).get_file())])
 	check(InkStore.diff_lines("line one\nline two", "line one\nline 2\nline three") == [[" ", "line one"], ["-", "line two"], ["+", "line 2"], ["+", "line three"]], "line diff")
 	var restored := s3.restore(b3, hp.id, hist[1].path)
 	check(restored.body == "line one\nline two", "restore brings the old text back")
