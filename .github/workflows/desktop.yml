@@ -15,6 +15,8 @@ concurrency:
 
 jobs:
   desktop:
+    outputs:
+      mac_ready: ${{ steps.packaged.outputs.ready }}
     name: Build and test / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
@@ -46,6 +48,9 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+      - id: packaged
+        if: runner.os == 'Linux'
+        run: echo "ready=yes" >> "$GITHUB_OUTPUT"
       - name: Launch packaged app and render sample library on Linux
         if: runner.os == 'Linux'
         env:
@@ -83,10 +88,12 @@ jobs:
       - name: Run all isolated smoke suites
         run: python tools/desktop_ci.py test
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: needs.desktop.outputs.mac_ready == 'yes'
         with:
           name: packages-Linux
           path: build/desktop
       - name: Verify signatures and launch packaged Mac app
+        if: needs.desktop.outputs.mac_ready == 'yes'
         run: python tools/desktop_ci.py native
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()

@@ -112,7 +112,7 @@ def unpack(tmp):
         bundle = tmp/(APP+'.app')
         exe = bundle/'Contents/MacOS'/APP
         run('codesign',['codesign','--verify','--deep','--strict','--verbose=2',bundle])
-        run('architectures',['lipo','-verify_arch','arm64','x86_64',exe])
+        run('architectures',['lipo',exe,'-verify_arch','arm64','x86_64'])
         return exe
     if SYSTEM == 'Windows':
         with zipfile.ZipFile(DEST/f'{APP}-{VERSION}-Windows-x86_64.zip') as z:
@@ -142,7 +142,7 @@ def native(editor):
             png = REPORT/(screen+'.png')
             try:
                 position = ['--position','-4000,-4000'] if SYSTEM=='Windows' and not os.getenv('GITHUB_ACTIONS') else []
-                run('render-'+screen,[exe,*position,'--rendering-method','gl_compatibility','--quit-after','600',
+                run('render-'+screen,[exe,*position,'--audio-driver','Dummy','--rendering-method','gl_compatibility','--quit-after','600',
                     *args,'--screen='+screen,'--ui-scale=1','--size=1280x800','--shot='+png.as_posix()],**env)
                 require(png.read_bytes().startswith(b'\x89PNG') and png.stat().st_size>1024,'Missing screenshot')
             except (ValueError,RuntimeError,OSError,subprocess.TimeoutExpired):

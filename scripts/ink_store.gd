@@ -484,6 +484,10 @@ func history_dir(book: Dictionary, page_id: String) -> String:
 ## Snapshot the page file as it is on disk now (skipped if identical to the newest snapshot).
 ## Returns the snapshot path, or "" if nothing was written.
 func snapshot(book: Dictionary, page_id: String) -> String:
+	return _snapshot_at(book, page_id, Time.get_unix_time_from_system())
+
+
+func _snapshot_at(book: Dictionary, page_id: String, now: float) -> String:
 	var entry := page_entry(book, page_id)
 	if entry.is_empty():
 		return ""
@@ -494,15 +498,17 @@ func snapshot(book: Dictionary, page_id: String) -> String:
 		return ""
 	var dir := history_dir(book, page_id)
 	DirAccess.make_dir_recursive_absolute(dir)
-	# "2026-12-05 143210-457.md": milliseconds keep same-second snapshots in order when sorted.
-	var stamp := Time.get_datetime_string_from_system().replace("T", " ").replace(":", "")
-	var ms := int(fmod(Time.get_unix_time_from_system(), 1.0) * 1000.0)
-	var path := dir.path_join("%s-%03d.md" % [stamp, ms])
-	while FileAccess.file_exists(path):
-		ms = mini(ms + 1, 999)
-		path = dir.path_join("%s-%03d.md" % [stamp, ms])
-		if ms == 999:
-			break
+	# A burst at millisecond 999 can outlive the retention window.
+	# Advance from the newest suffix even when earlier names have been pruned.
+	var stamp := Time.get_datetime_string_from_unix_time(int(now)).replace("T", " ").replace(":", "")
+	var stem := "%s-%03d" % [stamp, int(fmod(now, 1.0) * 1000.0)]
+	var path := dir.path_join(stem + ".md")
+	if not list.is_empty():
+		var latest := str(list[0].path).get_file().get_basename()
+		if latest.begins_with(stamp + "-") and latest >= stem:
+			var parts := latest.split("_")
+			var sequence := parts[1].to_int() if parts.size() > 1 else 0
+			path = dir.path_join("%s_%09d.md" % [parts[0], sequence + 1])
 	write_atomic(path, text)
 	for old in history(book, page_id).slice(HISTORY_KEEP):
 		DirAccess.remove_absolute(old.path)

@@ -133,7 +133,10 @@ func _initialize() -> void:
 		hp = s3.load_page(b3, hp.id)
 		hp.body = "v%d" % i
 		s3.save_page(b3, hp)
-		s3.snapshot(b3, hp.id)
+		s3._snapshot_at(b3, hp.id, 2000000000.9995)
+	var retained := s3.history(b3, hp.id)
+	for i in retained.size():
+		check(s3._parse_page(s3.read_text(retained[i].path)).body == "v%d" % (34 - i), "burst snapshot order %d" % i)
 	check(s3.history(b3, hp.id).size() == InkStore.HISTORY_KEEP, "history keeps the last %d (got %d)" % [InkStore.HISTORY_KEEP, s3.history(b3, hp.id).size()])
 
 	var found := s3.search("HUM like")
