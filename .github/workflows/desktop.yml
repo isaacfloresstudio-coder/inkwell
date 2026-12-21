@@ -1,0 +1,96 @@
+name: Desktop checks
+on:
+  push:
+    branches: [master, feature/desktop-exports]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    name: Build and test / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install verified Godot editor and export templates
+        run: python tools/desktop_ci.py install
+      - name: Run all isolated smoke suites
+        run: python tools/desktop_ci.py test
+      - name: Export Linux and Universal 2 packages
+        if: runner.os == 'Linux'
+        run: python tools/build_desktop.py
+      - name: Export Windows package
+        if: runner.os == 'Windows'
+        run: python tools/desktop_ci.py windows
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: packages-${{ runner.os }}
+          path: build/desktop/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Launch packaged app and render sample library on Linux
+        if: runner.os == 'Linux'
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: xvfb-run -a -s "-screen 0 1440x900x24" python tools/desktop_ci.py native
+      - name: Launch Windows executable
+        if: runner.os == 'Windows'
+        run: python tools/desktop_ci.py native
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: reports-${{ matrix.os }}
+          path: build/reports/
+          retention-days: 7
+
+  mac:
+    name: Verify and launch / ${{ matrix.os }}
+    needs: desktop
+    if: ${{ !cancelled() }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install verified Universal 2 editor
+        run: python tools/desktop_ci.py install
+      - name: Run all isolated smoke suites
+        run: python tools/desktop_ci.py test
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: packages-Linux
+          path: build/desktop
+      - name: Verify signatures and launch packaged Mac app
+        run: python tools/desktop_ci.py native
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: reports-${{ matrix.os }}
+          path: build/reports/
+          retention-days: 7

@@ -2,3 +2,5 @@
 build/
 tools/src/
 *.tmp
+
+__pycache__/
