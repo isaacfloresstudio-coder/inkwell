@@ -141,7 +141,9 @@ static func _watch(node: Control, run: Callable) -> void:
 static func button(text: String, style: String = "paper", key_hint: String = "") -> Button:
 	init_fonts()
 	var b := Button.new()
-	b.text = text + ("   " + key_hint if not key_hint.is_empty() and not AppPhone.is_phone() else "")
+	b.text = text
+	if not key_hint.is_empty() and not AppPhone.is_phone():
+		b.tooltip_text = key_hint   # shortcut hints live in tooltips, never in the button text
 	var pv := 14 if AppPhone.is_phone() else 9   # phone: taller touch targets
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND

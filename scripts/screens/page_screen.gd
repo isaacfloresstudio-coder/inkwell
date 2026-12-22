@@ -12,7 +12,7 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 	var book := app.current_book()
 	var lyric := InkApp.lyric_tools_on(book)
 	if not app.focus_writing:
-		var find := InkUI.button("FIND", "dark", "CTRL+K")
+		var find := InkUI.button("FIND", "dark")
 		find.name = "FindButton"
 		find.tooltip_text = "Find a page, words in any page, or an action (Ctrl+K)"
 		find.pressed.connect(app.find_dialog)

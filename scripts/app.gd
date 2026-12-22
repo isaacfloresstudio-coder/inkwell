@@ -1442,9 +1442,9 @@ func find_dialog() -> void:
 		if not acts.is_empty():
 			add_group.call("ACTIONS")
 			for a in acts:
-				add_row.call(mark.call(str(a[0]), needle), str(a[1]), a[2])
+				add_row.call(mark.call(str(a[0]), needle), str(a[1]) if not AppPhone.is_phone() else "", a[2])
 		if rows.is_empty():
-			list.add_child(InkUI.margin(InkUI.label("Nothing matches. Ctrl+N makes a new page.", 14, InkUI.MUTED), 12, 10, 12, 0))
+			list.add_child(InkUI.margin(InkUI.label("Nothing matches." if AppPhone.is_phone() else "Nothing matches. Ctrl+N makes a new page.", 14, InkUI.MUTED), 12, 10, 12, 0))
 		highlight.call()
 	fill.call("")
 	q.text_changed.connect(fill)
@@ -1477,8 +1477,10 @@ func _find_actions() -> Array:
 		acts.insert(2, ["Focus", "F11", toggle_focus])
 		if editor != null and editor.lyric_tools:
 			acts.insert(3, ["Rhymes on / off", "Ctrl+R", toggle_rhymes])
+	if AppPhone.is_phone():   # desktop-only: no sidebar or full-screen focus on a phone
+		acts = acts.filter(func(a): return not str(a[0]) in ["Show / hide the sidebar", "Focus"])
 	if screen in ["page", "book"] and book_id != InkStore.SCRAPS_ID:
-		acts.append(["Book settings", "", func(): book_dialog(current_book())])
+		acts.append(["Edit book", "", func(): book_dialog(current_book())])
 	return acts
 
 

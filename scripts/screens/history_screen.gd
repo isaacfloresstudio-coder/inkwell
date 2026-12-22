@@ -8,7 +8,8 @@ extends RefCounted
 
 static func build(app: InkApp, root: VBoxContainer) -> void:
 	var book := app.current_book()
-	var back := InkUI.button("BACK TO PAGE", "dark", "ESC")
+	var back := InkUI.button("BACK TO PAGE", "dark")
+	back.tooltip_text = "Back to the page (Esc)"
 	back.pressed.connect(func(): app.open_page(book.id, str(app.page.id)))
 	root.add_child(app.top_bar([["SHELF", app.show_shelf], [str(book.title).to_upper(), func(): app.open_book(book.id)],
 		[str(app.page.title).to_upper(), func(): app.open_page(book.id, str(app.page.id))], ["HISTORY"]], [back]))

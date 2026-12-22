@@ -27,10 +27,16 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 	root.add_child(InkUI.margin(main, 10, 10, 10, 10))
 	main.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
 
+	var left := InkUI.vbox(6)
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	main.add_child(left)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	main.add_child(scroll)
+	left.add_child(scroll)
+	if app.store.books.size() <= 1:   # only Scratch: say what to do first
+		left.add_child(_first_run_hint(app))
 	var case := InkBookcase.new()
 	case.name = "Bookcase"
 	case.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -68,6 +74,26 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 		card.visible = w >= 700.0)
 
 	root.add_child(_footer(app))
+
+
+## Under an empty shelf: how to start (phone: no Ctrl wording, and IMPORT right here since the
+## phone's top bar folds it into MORE).
+static func _first_run_hint(app: InkApp) -> Control:
+	var phone := AppPhone.is_phone()
+	var box := InkUI.vbox(10)
+	box.name = "FirstRunHint"
+	var l := InkUI.label("+ new book  ·  IMPORT a book from another device" if phone else "+ new book  ·  Ctrl+K find anything  ·  IMPORT a book from another device", 15, InkUI.ON_WOOD)
+	l.name = "FirstRunText"
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(l)
+	if phone:
+		var imp := InkUI.button("IMPORT", "dark")
+		imp.name = "HintImport"
+		imp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		imp.pressed.connect(app.import_pack_dialog)
+		box.add_child(imp)
+	return InkUI.margin(box, 12, 4, 12, 10)
 
 
 ## The selected book's card: colour strip, title, what it is, its pages, and the actions.
