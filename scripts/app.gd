@@ -124,8 +124,11 @@ func _ready() -> void:
 
 	# Reopen where you left off.
 	var last := store.find_book(str(store.state.get("last_book", "")))
-	if not last.is_empty() and not store.page_entry(last, str(store.state.get("last_page", ""))).is_empty() and start in ["", "page", "history", "tapedeck"]:
+	shooting = not shot.is_empty()
+	if not last.is_empty() and not store.page_entry(last, str(store.state.get("last_page", ""))).is_empty() and start in ["", "page", "history", "tapedeck", "focus"]:
 		open_page(last.id, str(store.state.last_page))
+	elif start in ["page", "history", "tapedeck", "focus"] and _open_any_page():
+		pass   # screenshots of a fresh sample library: its first lyric page
 	elif start == "book" and store.books.size() > 1:
 		open_book(store.books[1].id)
 	else:
@@ -170,6 +173,16 @@ func _ready() -> void:
 		_shot.call_deferred(shot)
 	elif root_override.is_empty() and setting("check_updates") and DisplayServer.get_name() != "headless":
 		check_updates.call_deferred(true)
+
+
+## Opens the first page of the first book that has one (lyric books before Scratch/journals).
+func _open_any_page() -> bool:
+	var books: Array = store.books.filter(func(b): return not b.pages.is_empty())
+	books.sort_custom(func(a, b): return int(lyric_tools_on(a) and a.id != InkStore.SCRAPS_ID) > int(lyric_tools_on(b) and b.id != InkStore.SCRAPS_ID))
+	if books.is_empty():
+		return false
+	open_page(books[0].id, str(books[0].pages[0].id))
+	return screen == "page"
 
 
 func _shot(path: String) -> void:
@@ -508,7 +521,8 @@ func toggle_focus() -> void:
 	if screen != "page":
 		return
 	focus_writing = not focus_writing
-	get_window().mode = Window.MODE_FULLSCREEN if focus_writing else Window.MODE_WINDOWED
+	if not shooting:
+		get_window().mode = Window.MODE_FULLSCREEN if focus_writing else Window.MODE_WINDOWED
 	_save_caret_then(func(): open_page(book_id, str(page.id)))
 
 
