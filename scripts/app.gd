@@ -102,6 +102,7 @@ func _ready() -> void:
 		elif a.begins_with("--size="):
 			var wh := a.trim_prefix("--size=").split("x")
 			forced_size = Vector2(wh[0].to_float(), wh[1].to_float())
+	InkUI.style_menus(theme)   # again: --phone (above) makes menu rows taller
 	# Phone: Documents/InkWell needs "All files access"; ask once where the library should live.
 	if root_override.is_empty() and shot.is_empty() and AppPhone.is_android():
 		get_tree().quit_on_go_back = false
@@ -1372,7 +1373,7 @@ func find_dialog() -> void:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		b.custom_minimum_size.y = 38
+		b.custom_minimum_size.y = 38 if not AppPhone.is_phone() else InkUI.TOUCH
 		b.add_theme_stylebox_override("hover", InkUI.pad_box(InkUI.PAPER_HI, InkUI.BORDER, 12, 7))
 		b.add_theme_stylebox_override("pressed", InkUI.pad_box(InkUI.GOLD, InkUI.INK, 12, 7))
 		var h := InkUI.hbox(12)
@@ -1555,7 +1556,10 @@ func tapedeck_dialog() -> void:
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
 	if songs.is_empty():
-		list.add_child(InkUI.label("No TapeDeck songs found in %s." % tapedeck_library().replace("/", "\\"), 14, InkUI.MUTED))
+		var none := InkUI.label("No TapeDeck songs found in %s." % tapedeck_library().replace("/", "\\"), 14, InkUI.MUTED)
+		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # (a long path must not widen the dialog)
+		none.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		list.add_child(none)
 	var last_book := ""
 	for sg in songs:
 		if sg.book != last_book:
@@ -1566,6 +1570,8 @@ func tapedeck_dialog() -> void:
 		b.text = str(sg.song) + ("    (linked)" if sg.id == linked else "")
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.focus_mode = Control.FOCUS_NONE
+		if AppPhone.is_phone():
+			b.custom_minimum_size.y = InkUI.TOUCH
 		b.add_theme_font_size_override("font_size", 16)
 		b.add_theme_color_override("font_color", InkUI.HEADING)
 		b.add_theme_stylebox_override("normal", InkUI.pad_box(InkUI.GOLD_LIGHT if sg.id == linked else Color(0, 0, 0, 0), InkUI.INK if sg.id == linked else Color(0, 0, 0, 0), 10, 6))
@@ -1703,6 +1709,9 @@ func _file_dialog(title: String, file_name: String, mode: int, done: Callable, s
 
 # ------------------------------------------------------------------ shared bars
 
+const MORE_BUTTON_ID := 900   # MORE menu ids for folded buttons (below: a folded menu's own ids)
+
+
 ## Wooden top bar: INKWELL, breadcrumbs (clickable), then the given buttons.
 func top_bar(crumbs: Array, buttons: Array) -> Control:
 	var bar := PanelContainer.new()
@@ -1710,8 +1719,8 @@ func top_bar(crumbs: Array, buttons: Array) -> Control:
 	s.border_width_bottom = 2
 	s.content_margin_left = 16 if not AppPhone.is_phone() else 8
 	s.content_margin_right = 16 if not AppPhone.is_phone() else 8
-	s.content_margin_top = 10
-	s.content_margin_bottom = 10
+	s.content_margin_top = 10 if not AppPhone.is_phone() else 4   # (phone buttons are 44 px tall)
+	s.content_margin_bottom = 10 if not AppPhone.is_phone() else 4
 	bar.add_theme_stylebox_override("panel", s)
 	var row := InkUI.hbox(14)
 	bar.add_child(row)
@@ -1742,6 +1751,8 @@ func top_bar(crumbs: Array, buttons: Array) -> Control:
 			b.add_theme_font_size_override("font_size", 8)
 			b.add_theme_color_override("font_color", InkUI.ON_WOOD)
 			b.add_theme_color_override("font_hover_color", InkUI.GOLD_LIGHT)
+			if AppPhone.is_phone():
+				b.custom_minimum_size.y = InkUI.TOUCH
 			b.pressed.connect(c[1])
 			b.clip_text = i > 0
 			if i > 0:
@@ -1770,12 +1781,30 @@ func top_bar(crumbs: Array, buttons: Array) -> Control:
 	more.add_child(menu)
 	row.add_child(more)
 	row.move_child(more, row.get_child_count() - buttons.size() - 1)
-	menu.id_pressed.connect(func(id): buttons[id].pressed.emit())
+	# A folded button that is itself a menu (the page's "..." - "menu_fill"/"menu_act" metas) lists
+	# its items here directly instead of one entry that opens a second menu.
+	menu.id_pressed.connect(func(id: int):
+		if id >= MORE_BUTTON_ID:
+			buttons[id - MORE_BUTTON_ID].pressed.emit()
+			return
+		for b in buttons:
+			if not b.visible and b.has_meta("menu_act"):
+				b.get_meta("menu_act").call(id)
+				return)
 	more.pressed.connect(func():
 		menu.clear()
+		for c in menu.get_children():
+			menu.remove_child(c)
+			c.queue_free()
 		for i in buttons.size():
-			if not buttons[i].visible:
-				menu.add_item(buttons[i].text.get_slice("   ", 0), i)
+			if buttons[i].visible:
+				continue
+			if buttons[i].has_meta("menu_fill"):
+				if menu.item_count > 0:
+					menu.add_separator()
+				buttons[i].get_meta("menu_fill").call(menu)
+			else:
+				menu.add_item(buttons[i].text.get_slice("   ", 0), MORE_BUTTON_ID + i)
 		menu.position = Vector2i(more.global_position + Vector2(0, more.size.y + 2))
 		menu.popup())
 	InkUI.on_width(bar, func(_width: float):

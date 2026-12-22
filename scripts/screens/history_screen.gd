@@ -114,6 +114,8 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 		b.text = str(labels[i])
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.focus_mode = Control.FOCUS_NONE
+		if phone:
+			b.custom_minimum_size.y = InkUI.TOUCH
 		b.add_theme_font_size_override("font_size", 15)
 		b.add_theme_color_override("font_color", InkUI.HEADING)
 		b.add_theme_color_override("font_hover_color", InkUI.INK)

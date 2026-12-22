@@ -34,6 +34,8 @@ const WRITE_FONTS := {
 	"serif": ["SERIF", "res://assets/fonts/Lora-Variable.ttf"],
 }
 
+const TOUCH := 44.0   # phone: smallest tap target (logical px)
+
 static var pixel_font: Font
 static var body_font: Font
 
@@ -103,8 +105,9 @@ static func style_menus(t: Theme) -> void:
 	for k in ["font_color", "font_hover_color", "font_accelerator_color"]:
 		t.set_color(k, "PopupMenu", INK if k != "font_accelerator_color" else MUTED)
 	t.set_color("font_disabled_color", "PopupMenu", Color(MUTED, 0.6))
-	t.set_font_size("font_size", "PopupMenu", 15)
-	t.set_constant("v_separation", "PopupMenu", 10)
+	# phone: rows at least 44 px tall to tap (desktop keeps its compact menus)
+	t.set_font_size("font_size", "PopupMenu", 15 if not AppPhone.is_phone() else 16)
+	t.set_constant("v_separation", "PopupMenu", 10 if not AppPhone.is_phone() else 26)
 	t.set_constant("item_start_padding", "PopupMenu", 10)
 	t.set_constant("item_end_padding", "PopupMenu", 16)
 	t.set_stylebox("panel", "TooltipPanel", pad_box(PAPER_HI, INK, 8, 6))
@@ -153,6 +156,8 @@ static func button(text: String, style: String = "paper", key_hint: String = "")
 	b.add_theme_stylebox_override("pressed", _bevel(GOLD, 12, pv, true))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.add_theme_stylebox_override("disabled", _bevel(fill.darkened(0.15), 12, pv))
+	if AppPhone.is_phone():
+		b.custom_minimum_size.y = TOUCH   # anything tapped is at least 44 px tall
 	return b
 
 
