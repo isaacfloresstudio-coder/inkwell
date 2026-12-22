@@ -170,6 +170,13 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 		app.rhyme_box = InkUI.vbox(10)
 		app.rhyme_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		scroll.add_child(app.rhyme_box)
+		if not phone:
+			# Nothing to rhyme yet: the panel shrinks to a slim hint at the top instead of a whole empty
+			# column (its width stays, so the paper doesn't jump as the caret moves).
+			var rb := app.rhyme_box
+			rb.minimum_size_changed.connect(func():
+				if is_instance_valid(scroll) and rb.get_meta("slim", false):
+					scroll.custom_minimum_size.y = rb.get_combined_minimum_size().y)
 		editor.caret_changed.connect(func(): _refresh_rhymes(app))
 		editor.text_changed.connect(func(): _refresh_rhymes(app))
 
@@ -255,8 +262,10 @@ static func _refresh_rhymes(app: InkApp) -> void:
 	if not AppPhone.is_phone():
 		head.add_child(InkUI.label("Ctrl+R hides", 14, InkUI.MUTED))
 	box.add_child(head)
+	_slim_rhymes(box, word.is_empty())
 	if word.is_empty():
-		var hint := InkUI.label("Put the cursor on a word - or at the end of a line - to see what rhymes with it.", 14, InkUI.MUTED)
+		var hint := InkUI.label("Rhymes for the word at the cursor show here.", 14, InkUI.MUTED)
+		hint.name = "RhymeHint"
 		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(hint)
 		return
@@ -291,7 +300,20 @@ static func _refresh_rhymes(app: InkApp) -> void:
 		box.add_child(flow)
 
 
+## Desktop rhyme panel: full height with rhymes; just a slim box at the top while there's no word.
+static func _slim_rhymes(box: VBoxContainer, slim: bool) -> void:
+	var scroll := box.get_parent() as ScrollContainer
+	var side := scroll.get_parent() as Control if scroll != null else null
+	if side == null or AppPhone.is_phone():
+		return
+	box.set_meta("slim", slim)
+	side.size_flags_vertical = Control.SIZE_SHRINK_BEGIN if slim else Control.SIZE_FILL
+	scroll.custom_minimum_size.y = box.get_combined_minimum_size().y if slim else 0.0
+
+
 ## The page's "..." menu: everything that used to be a top-bar button or sat on the paper.
+## When the button itself has folded into the top bar's MORE (always on a phone), MORE lists these
+## items directly (the "menu_fill" / "menu_act" metas), so a page action is one menu away.
 static func _page_menu(app: InkApp, book: Dictionary, lyric: bool) -> Button:
 	var more := InkUI.button("..." if not AppPhone.is_phone() else "PAGE", "dark")
 	more.name = "PageMenu"

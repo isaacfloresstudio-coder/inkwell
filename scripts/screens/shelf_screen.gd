@@ -157,8 +157,9 @@ static func fill_card(app: InkApp) -> void:
 		app.new_page())
 	var edit := InkUI.button("EDIT", "dark")
 	edit.name = "CardEdit"
-	edit.tooltip_text = "Title, kind, colour, lyric tools, export (F2)"
+	edit.tooltip_text = "Title, kind, colour, lyric tools (F2)"
 	edit.pressed.connect(func(): app.book_dialog(book))
+	add.visible = not scratch   # Scratch is one running page
 	for b in [open, add, edit]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size.y = 40   # same height as TapeDeck's card buttons
@@ -253,8 +254,10 @@ static func _book_menu(app: InkApp, spine: Control, id: String) -> void:
 	var menu := PopupMenu.new()
 	menu.name = "BookMenu"
 	menu.add_item("Open", 1)
-	menu.add_item("Today's entry" if str(book.kind) == "journal" else "New page", 2)
-	menu.add_item("Book settings...", 3)
+	if id != InkStore.SCRAPS_ID:
+		menu.add_item("Today's entry" if str(book.kind) == "journal" else "New page", 2)
+	menu.add_item("Edit book...", 3)
+	menu.add_item("Send (one file)", 5)
 	if id != InkStore.SCRAPS_ID:
 		menu.add_separator()
 		menu.add_item("Delete book...", 4)
@@ -268,7 +271,9 @@ static func _book_menu(app: InkApp, spine: Control, id: String) -> void:
 		elif item == 3:
 			app.book_dialog(app.store.find_book(id))
 		elif item == 4:
-			app.delete_book_dialog(app.store.find_book(id)))
+			app.delete_book_dialog(app.store.find_book(id))
+		elif item == 5:
+			app.send_book(app.store.find_book(id)))
 	menu.popup_hide.connect(menu.queue_free)
 	menu.reset_size()
 	var p := spine.get_global_mouse_position()

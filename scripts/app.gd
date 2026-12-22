@@ -473,6 +473,9 @@ func new_page() -> void:
 		book = store.find_book(str(store.state.get("last_book", "")))
 	if book.is_empty():
 		book = store.find_book(InkStore.SCRAPS_ID)
+	if str(book.get("id", "")) == InkStore.SCRAPS_ID:   # Scratch is one running page: a fresh line at its end
+		jot()
+		return
 	if str(book.kind) == "journal":
 		var today := store.open_journal_day(book, Time.get_date_string_from_system())
 		open_page(book.id, today.id)
