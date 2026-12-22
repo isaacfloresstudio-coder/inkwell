@@ -64,6 +64,7 @@ static func build(app: InkApp) -> Control:
 	var add_page := _foot_button("+ PAGE", "New page in this book - in a journal, today's page (Ctrl+N)")
 	add_page.name = "SideNewPage"
 	add_page.pressed.connect(app.new_page)
+	add_page.visible = app.book_id != InkStore.SCRAPS_ID   # Scratch is one running page
 	foot.add_child(add_page)
 	var add_book := _foot_button("+ BOOK", "New book")
 	add_book.pressed.connect(func(): app.book_dialog({}))

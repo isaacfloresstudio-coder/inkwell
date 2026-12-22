@@ -24,6 +24,7 @@ const MIN_SIZE := Vector2(640, 480)    # small enough to snap InkWell to half a 
 static var root_override := ""
 static var tapedeck_root_override := ""   # tests: a TapeDeck library folder
 static var inbox_override := ""           # tests: where the PocketLog pack is written
+static var export_dir_override := ""      # tests: where SEND writes the .inkbook
 
 var store: InkStore
 var words := InkWords.new()
@@ -55,6 +56,8 @@ var saved_label: Label
 var ui_scale := 1.0
 var scale_forced := 0.0        # --ui-scale=<f> (screenshots/tests)
 var forced_size := BASE_SIZE   # --size=<w>x<h> logical window size with --ui-scale
+var shooting := false         # --shot: never go full screen (the window stays off-screen)
+var dev_root := false          # a test / sample library (root_override or --ink-root): never the real inbox or library list
 
 
 func _ready() -> void:
@@ -78,12 +81,14 @@ func _ready() -> void:
 	save_timer.timeout.connect(save_now)
 	add_child(save_timer)
 
-	var root_dir := root_override if not root_override.is_empty() else InkStore.default_root()
+	var root_dir := root_override if not root_override.is_empty() else last_library()
+	dev_root = not root_override.is_empty()
 	var start := ""
 	var shot := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--ink-root="):
 			root_dir = a.trim_prefix("--ink-root=")
+			dev_root = true
 		elif a.begins_with("--tapedeck-root="):
 			tapedeck_root_override = a.trim_prefix("--tapedeck-root=")
 		elif a.begins_with("--screen="):
@@ -97,6 +102,7 @@ func _ready() -> void:
 		elif a.begins_with("--size="):
 			var wh := a.trim_prefix("--size=").split("x")
 			forced_size = Vector2(wh[0].to_float(), wh[1].to_float())
+	InkUI.style_menus(theme)   # again: --phone (above) makes menu rows taller
 	# Phone: Documents/InkWell needs "All files access"; ask once where the library should live.
 	if root_override.is_empty() and shot.is_empty() and AppPhone.is_android():
 		get_tree().quit_on_go_back = false
@@ -107,6 +113,8 @@ func _ready() -> void:
 		root_dir = phone_root
 	store = InkStore.new(root_dir)
 	store.load_all()
+	if shot.is_empty():
+		_remember_library(store.root)   # (skips test and sample libraries)
 	if AppPhone.is_phone():
 		show_rhymes = false   # phone: the rhyme sheet opens from the key bar
 	words.load_file()
@@ -116,8 +124,11 @@ func _ready() -> void:
 
 	# Reopen where you left off.
 	var last := store.find_book(str(store.state.get("last_book", "")))
-	if not last.is_empty() and not store.page_entry(last, str(store.state.get("last_page", ""))).is_empty() and start in ["", "page", "history", "tapedeck"]:
+	shooting = not shot.is_empty()
+	if not last.is_empty() and not store.page_entry(last, str(store.state.get("last_page", ""))).is_empty() and start in ["", "page", "history", "tapedeck", "focus"]:
 		open_page(last.id, str(store.state.last_page))
+	elif start in ["page", "history", "tapedeck", "focus"] and _open_any_page():
+		pass   # screenshots of a fresh sample library: its first lyric page
 	elif start == "book" and store.books.size() > 1:
 		open_book(store.books[1].id)
 	else:
@@ -162,6 +173,16 @@ func _ready() -> void:
 		_shot.call_deferred(shot)
 	elif root_override.is_empty() and setting("check_updates") and DisplayServer.get_name() != "headless":
 		check_updates.call_deferred(true)
+
+
+## Opens the first page of the first book that has one (lyric books before Scratch/journals).
+func _open_any_page() -> bool:
+	var books: Array = store.books.filter(func(b): return not b.pages.is_empty())
+	books.sort_custom(func(a, b): return int(lyric_tools_on(a) and a.id != InkStore.SCRAPS_ID) > int(lyric_tools_on(b) and b.id != InkStore.SCRAPS_ID))
+	if books.is_empty():
+		return false
+	open_page(books[0].id, str(books[0].pages[0].id))
+	return screen == "page"
 
 
 func _shot(path: String) -> void:
@@ -253,7 +274,7 @@ func share_activity() -> String:
 	if not bool(setting("pocketlog")):
 		return ""
 	var inbox := inbox_override if not inbox_override.is_empty() else InkActivity.default_inbox()
-	if inbox_override.is_empty() and store.root != InkStore.default_root():
+	if inbox_override.is_empty() and dev_root:
 		inbox = store.root.path_join(".pocketlog-inbox")   # test / sample libraries never touch the real inbox
 	return activity.write_pack(inbox, str(ProjectSettings.get_setting("application/config/version", "1.0")))
 
@@ -331,7 +352,7 @@ func delete_book_dialog(book: Dictionary) -> void:
 	var cancel := InkUI.button("CANCEL")
 	cancel.pressed.connect(close_overlay)
 	row.add_child(cancel)
-	var del := InkUI.button("DELETE BOOK", "danger")
+	var del := InkUI.button("DELETE BOOK", "red")
 	del.pressed.connect(func():
 		close_overlay()
 		store.trash_book(book)
@@ -466,6 +487,9 @@ func new_page() -> void:
 		book = store.find_book(str(store.state.get("last_book", "")))
 	if book.is_empty():
 		book = store.find_book(InkStore.SCRAPS_ID)
+	if str(book.get("id", "")) == InkStore.SCRAPS_ID:   # Scratch is one running page: a fresh line at its end
+		jot()
+		return
 	if str(book.kind) == "journal":
 		var today := store.open_journal_day(book, Time.get_date_string_from_system())
 		open_page(book.id, today.id)
@@ -497,7 +521,8 @@ func toggle_focus() -> void:
 	if screen != "page":
 		return
 	focus_writing = not focus_writing
-	get_window().mode = Window.MODE_FULLSCREEN if focus_writing else Window.MODE_WINDOWED
+	if not shooting:
+		get_window().mode = Window.MODE_FULLSCREEN if focus_writing else Window.MODE_WINDOWED
 	_save_caret_then(func(): open_page(book_id, str(page.id)))
 
 
@@ -587,7 +612,7 @@ func delete_page_dialog() -> void:
 	var cancel := InkUI.button("CANCEL")
 	cancel.pressed.connect(close_overlay)
 	row.add_child(cancel)
-	var del := InkUI.button("DELETE PAGE", "danger")
+	var del := InkUI.button("DELETE PAGE", "red")
 	del.pressed.connect(func():
 		var book := current_book()
 		dirty = false
@@ -919,17 +944,7 @@ func settings_dialog() -> void:
 	var pl := InkUI.label("Shares days, minutes and word counts with PocketLog (for XP) via Documents/PocketLog Inbox/InkWell.plpack - never your words.", 14, InkUI.MUTED)
 	pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(pl)
-	v.add_child(InkUI.px("LIBRARY FOLDER", 8, InkUI.MUTED))
-	var row := InkUI.hbox(10)
-	var path := InkUI.label(AppPhone.show_path(store.root), 14, InkUI.TEXT)
-	path.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	path.clip_text = true
-	row.add_child(path)
-	var open := InkUI.button("OPEN FOLDER")
-	open.visible = not AppPhone.is_phone()   # (no file manager to open on a phone)
-	open.pressed.connect(func(): OS.shell_open(store.root))
-	row.add_child(open)
-	v.add_child(row)
+	library_section(v)
 	about_section(v)
 	var done := InkUI.button("DONE", "gold")
 	done.pressed.connect(close_overlay)
@@ -937,6 +952,106 @@ func settings_dialog() -> void:
 	end.add_child(InkUI.spacer())
 	end.add_child(done)
 	v.add_child(end)
+
+
+# ------------------------------------------------------------------ libraries
+
+## The library folders used on this device (newest first) live in its app data, not in a library.
+const LIBRARIES_FILE := "user://libraries.json"
+static var libraries_file_override := ""   # tests: a sandboxed list (remembering then works with root_override too)
+
+
+static func _libraries_path() -> String:
+	return libraries_file_override if not libraries_file_override.is_empty() else LIBRARIES_FILE
+
+
+static func _libraries() -> Dictionary:
+	var p := _libraries_path()
+	var d = JSON.parse_string(InkStore.read_text(p)) if FileAccess.file_exists(p) else null
+	return d if d is Dictionary and d.get("recent") is Array else {"recent": []}
+
+
+## The library used last (if its folder is still there), else Documents/InkWell.
+static func last_library() -> String:
+	for p in _libraries().get("recent", []):
+		if DirAccess.dir_exists_absolute(str(p)):
+			return str(p)
+	return InkStore.default_root()
+
+
+func _remember_library(path: String) -> void:
+	if dev_root and libraries_file_override.is_empty():
+		return   # test and sample libraries never go on the real list
+	var d := _libraries()
+	var recent: Array = (d.get("recent", []) as Array).filter(func(p): return str(p) != path)
+	recent.push_front(path)
+	d["recent"] = recent.slice(0, 10)
+	InkStore.write_atomic(ProjectSettings.globalize_path(_libraries_path()), JSON.stringify(d, "\t"))
+
+
+## Switches to another library folder (an empty folder becomes a new library with Scratch).
+func open_library(path: String) -> void:
+	if path.is_empty():
+		return
+	show_shelf()   # saves and leaves the open page while it still belongs to the old library
+	close_overlay()
+	store = InkStore.new(path)
+	store.load_all()
+	words = InkWords.new()   # (the personal dictionary belongs to the library)
+	words.load_file()
+	words.load_user_dictionary(store.root.path_join(".inkwell/dictionary.txt"))
+	activity = InkActivity.new(store.root)
+	_remember_library(store.root)
+	shelf_book = ""
+	book_id = ""
+	show_shelf()
+	flash("Opened " + AppPhone.show_path(store.root))
+
+
+## Settings > LIBRARY FOLDER: where this library lives, CHANGE FOLDER... and the recent ones.
+func library_section(v: VBoxContainer) -> void:
+	var phone := AppPhone.is_phone()
+	v.add_child(InkUI.px("LIBRARY FOLDER", 8, InkUI.MUTED))
+	var row := InkUI.hbox(10)
+	var path := InkUI.label(AppPhone.show_path(store.root), 14, InkUI.TEXT)
+	path.name = "LibraryPath"
+	path.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	path.clip_text = true
+	path.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	path.tooltip_text = AppPhone.show_path(store.root)
+	row.add_child(path)
+	v.add_child(row)
+	if phone:   # (a phone has one library, chosen at first start; no file manager to open)
+		return
+	var buttons := InkUI.hbox(10)
+	var change := InkUI.button("CHANGE FOLDER...")
+	change.name = "ChangeFolder"
+	change.tooltip_text = "Open another library folder - an empty folder starts a new library"
+	change.pressed.connect(func():
+		_file_dialog("Open an InkWell library folder", "", DisplayServer.FILE_DIALOG_MODE_OPEN_DIR, open_library, store.root.get_base_dir()))
+	buttons.add_child(change)
+	var open := InkUI.button("OPEN FOLDER")
+	open.name = "OpenLibraryFolder"
+	open.tooltip_text = "Show the files in Explorer"
+	open.pressed.connect(func(): OS.shell_open(store.root))
+	buttons.add_child(open)
+	buttons.add_child(InkUI.spacer())
+	v.add_child(buttons)
+	var recent: Array = (_libraries().get("recent", []) as Array).filter(func(p): return str(p) != store.root and DirAccess.dir_exists_absolute(str(p)))
+	if not recent.is_empty():
+		v.add_child(InkUI.px("RECENT LIBRARIES", 8, InkUI.MUTED))
+		for i in recent.size():
+			var p := str(recent[i])
+			var b := InkUI.button(p.get_file().to_upper() + "   ·   " + AppPhone.show_path(p), "paper")
+			b.name = "Library%d" % i
+			b.clip_text = true
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.tooltip_text = "Open " + AppPhone.show_path(p)
+			b.pressed.connect(func(): open_library(p))
+			v.add_child(b)
+	var hint := InkUI.label("A library is a plain folder: each book is a folder of Markdown pages. Copy it to back it up.", 14, InkUI.MUTED)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(hint)
 
 
 ## Bottom of Settings: version, licence, privacy, and the LICENSES viewer.
@@ -1135,11 +1250,23 @@ func close_overlay() -> void:
 		editor.grab_focus.call_deferred()
 
 
-## New book (book = {}) or edit an existing one.
+## A row of choices: one line on desktop; on a phone it wraps instead of running off the screen.
+static func _wrap_row(sep: int) -> Container:
+	if not AppPhone.is_phone():
+		return InkUI.hbox(sep)
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 6)
+	flow.add_theme_constant_override("v_separation", 6)
+	return flow
+
+
+## NEW BOOK (book = {}) or EDIT BOOK. Deleting lives on the shelf card, its right-click menu and
+## the Delete key; SEND (one file to move or back up the book) is on the shelf's top bar.
 func book_dialog(book: Dictionary) -> void:
 	var editing := not book.is_empty()
 	var v := _overlay(540)
-	v.add_child(InkUI.px("BOOK SETTINGS" if editing else "NEW BOOK", 16))
+	v.name = "BookDialog"
+	v.add_child(InkUI.px("EDIT BOOK" if editing else "NEW BOOK", 16))
 	v.add_child(InkUI.px("TITLE", 8, InkUI.MUTED))
 	var title := InkUI.line_edit(str(book.get("title", "")))
 	title.placeholder_text = "e.g. Night Drive"
@@ -1151,7 +1278,7 @@ func book_dialog(book: Dictionary) -> void:
 	var tools := [bool(book.get("lyric_tools", true))]
 	if book.get("id", "") != InkStore.SCRAPS_ID:
 		v.add_child(InkUI.px("KIND", 8, InkUI.MUTED))
-		var kinds := InkUI.hbox(8)
+		var kinds := _wrap_row(8)
 		var hints := {"lyrics": "syllables, rhymes, sections", "poems": "syllables + rhymes", "journal": "plain writing"}
 		var kind_buttons: Array = []
 		for k in InkStore.KINDS:
@@ -1166,7 +1293,7 @@ func book_dialog(book: Dictionary) -> void:
 			kinds.add_child(b)
 		v.add_child(kinds)
 		v.add_child(InkUI.px("LYRIC TOOLS (LYRICS + POEMS BOOKS)", 8, InkUI.MUTED))
-		var tools_row := InkUI.hbox(8)
+		var tools_row := _wrap_row(8)
 		var tool_buttons: Array = []
 		for on in [true, false]:
 			var tb := InkUI.button("SYLLABLES + RHYMES" if on else "PLAIN PAGE", "gold" if on == tools[0] else "paper")
@@ -1181,11 +1308,12 @@ func book_dialog(book: Dictionary) -> void:
 			tools_row.add_child(tb)
 		v.add_child(tools_row)
 		v.add_child(InkUI.px("COLOUR", 8, InkUI.MUTED))
-		var cols := InkUI.hbox(10)
+		var cols := _wrap_row(10)
 		var swatches: Array = []
 		for i in InkUI.BOOK_COLOURS.size():
 			var s := Button.new()
-			s.custom_minimum_size = Vector2(36, 36)
+			s.name = "Colour%d" % i
+			s.custom_minimum_size = Vector2(36, 36) if not AppPhone.is_phone() else Vector2(44, 44)
 			s.focus_mode = Control.FOCUS_NONE
 			s.add_theme_stylebox_override("normal", InkUI.box(InkUI.BOOK_COLOURS[i], InkUI.GOLD_LIGHT if i == colour[0] else InkUI.INK, 4 if i == colour[0] else 2))
 			s.add_theme_stylebox_override("hover", InkUI.box(InkUI.BOOK_COLOURS[i], InkUI.GOLD_LIGHT, 4))
@@ -1201,27 +1329,12 @@ func book_dialog(book: Dictionary) -> void:
 	note.placeholder_text = "optional - e.g. EP, summer 2027"
 	v.add_child(note)
 	var row := InkUI.hbox(10)
-	if editing:
-		var ex := InkUI.button("EXPORT .INKBOOK")
-		ex.tooltip_text = "One file with every page and its history - to back up or move to another PC"
-		ex.pressed.connect(func(): close_overlay(); export_pack_dialog(book))
-		row.add_child(ex)
-	if editing and book.id != InkStore.SCRAPS_ID:
-		var del := InkUI.button("DELETE BOOK", "danger")
-		del.pressed.connect(func():
-			if delete_armed != "book":
-				delete_armed = "book"
-				del.text = "CLICK AGAIN - MOVES TO .TRASH"
-				return
-			store.trash_book(book)
-			close_overlay()
-			show_shelf())
-		row.add_child(del)
 	row.add_child(InkUI.spacer())
 	var cancel := InkUI.button("CANCEL")
 	cancel.pressed.connect(close_overlay)
 	row.add_child(cancel)
 	var ok := InkUI.button("SAVE" if editing else "CREATE", "gold")
+	ok.name = "BookSave"
 	var submit := func():
 		if editing:
 			book["lyric_tools"] = tools[0]
@@ -1274,7 +1387,7 @@ func find_dialog() -> void:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		b.custom_minimum_size.y = 38
+		b.custom_minimum_size.y = 38 if not AppPhone.is_phone() else InkUI.TOUCH
 		b.add_theme_stylebox_override("hover", InkUI.pad_box(InkUI.PAPER_HI, InkUI.BORDER, 12, 7))
 		b.add_theme_stylebox_override("pressed", InkUI.pad_box(InkUI.GOLD, InkUI.INK, 12, 7))
 		var h := InkUI.hbox(12)
@@ -1343,9 +1456,9 @@ func find_dialog() -> void:
 		if not acts.is_empty():
 			add_group.call("ACTIONS")
 			for a in acts:
-				add_row.call(mark.call(str(a[0]), needle), str(a[1]), a[2])
+				add_row.call(mark.call(str(a[0]), needle), str(a[1]) if not AppPhone.is_phone() else "", a[2])
 		if rows.is_empty():
-			list.add_child(InkUI.margin(InkUI.label("Nothing matches. Ctrl+N makes a new page.", 14, InkUI.MUTED), 12, 10, 12, 0))
+			list.add_child(InkUI.margin(InkUI.label("Nothing matches." if AppPhone.is_phone() else "Nothing matches. Ctrl+N makes a new page.", 14, InkUI.MUTED), 12, 10, 12, 0))
 		highlight.call()
 	fill.call("")
 	q.text_changed.connect(fill)
@@ -1378,8 +1491,10 @@ func _find_actions() -> Array:
 		acts.insert(2, ["Focus", "F11", toggle_focus])
 		if editor != null and editor.lyric_tools:
 			acts.insert(3, ["Rhymes on / off", "Ctrl+R", toggle_rhymes])
+	if AppPhone.is_phone():   # desktop-only: no sidebar or full-screen focus on a phone
+		acts = acts.filter(func(a): return not str(a[0]) in ["Show / hide the sidebar", "Focus"])
 	if screen in ["page", "book"] and book_id != InkStore.SCRAPS_ID:
-		acts.append(["Book settings", "", func(): book_dialog(current_book())])
+		acts.append(["Edit book", "", func(): book_dialog(current_book())])
 	return acts
 
 
@@ -1457,7 +1572,10 @@ func tapedeck_dialog() -> void:
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
 	if songs.is_empty():
-		list.add_child(InkUI.label("No TapeDeck songs found in %s." % tapedeck_library().replace("/", "\\"), 14, InkUI.MUTED))
+		var none := InkUI.label("No TapeDeck songs found in %s." % tapedeck_library().replace("/", "\\"), 14, InkUI.MUTED)
+		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # (a long path must not widen the dialog)
+		none.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		list.add_child(none)
 	var last_book := ""
 	for sg in songs:
 		if sg.book != last_book:
@@ -1468,6 +1586,8 @@ func tapedeck_dialog() -> void:
 		b.text = str(sg.song) + ("    (linked)" if sg.id == linked else "")
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.focus_mode = Control.FOCUS_NONE
+		if AppPhone.is_phone():
+			b.custom_minimum_size.y = InkUI.TOUCH
 		b.add_theme_font_size_override("font_size", 16)
 		b.add_theme_color_override("font_color", InkUI.HEADING)
 		b.add_theme_stylebox_override("normal", InkUI.pad_box(InkUI.GOLD_LIGHT if sg.id == linked else Color(0, 0, 0, 0), InkUI.INK if sg.id == linked else Color(0, 0, 0, 0), 10, 6))
@@ -1501,16 +1621,60 @@ func tapedeck_dialog() -> void:
 
 # ------------------------------------------------------------------ .inkbook
 
-func export_pack_dialog(book: Dictionary) -> void:
-	var name := InkStore.safe_name(str(book.title)) + ".inkbook"
-	_file_dialog("Export " + str(book.title), name, DisplayServer.FILE_DIALOG_MODE_SAVE_FILE, func(path: String):
-		if not path.to_lower().ends_with(".inkbook"):
-			path += ".inkbook"
-		export_pack(book, path))
+## Where SEND puts a book's file: Documents/InkWell Exports on a PC; Download on a phone (where
+## Quick Share, browsers and email put files, so it's easy to pass on).
+static func send_dir() -> String:
+	if not export_dir_override.is_empty():
+		return export_dir_override
+	if AppPhone.is_android():
+		return "/storage/emulated/0/Download"
+	return OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS).path_join("InkWell Exports")
+
+
+## SEND: the book - every page and its history - packed into one .inkbook file, to move it to
+## another device or keep as a backup. Sending the same book again replaces its old file.
+## Desktop opens the folder; a phone says where it went. Returns the file's path ("" = failed).
+func send_book(book: Dictionary) -> String:
+	if book.is_empty():
+		return ""
+	save_now()
+	var dir := send_dir()
+	DirAccess.make_dir_recursive_absolute(dir)
+	var file_name := InkStore.safe_name(str(book.title))
+	if file_name.is_empty():
+		file_name = "Book"
+	var path := dir.path_join(file_name + ".inkbook")
+	var tmp := path + ".part"
+	var ok := store.export_book(book, tmp)
+	if ok:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+		ok = DirAccess.rename_absolute(tmp, path) == OK
+	if not ok:
+		if FileAccess.file_exists(tmp):
+			DirAccess.remove_absolute(tmp)
+		flash("Couldn't write " + AppPhone.show_path(path))
+		return ""
+	if AppPhone.is_phone():
+		flash("Saved to %s: %s" % ["Download" if export_dir_override.is_empty() else dir.get_file(), path.get_file()])
+	else:
+		flash("Saved %s in %s" % [path.get_file(), dir.get_file()])
+		if export_dir_override.is_empty() and DisplayServer.get_name() != "headless":
+			OS.shell_open(dir)
+	return path
+
+
+## IMPORT starts in Downloads when there is one (Quick Share, browsers and email put files
+## there), else Documents.
+static func import_start_dir() -> String:
+	var dl := "/storage/emulated/0/Download" if AppPhone.is_android() else OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS)
+	if not dl.is_empty() and DirAccess.dir_exists_absolute(dl):
+		return dl
+	return OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
 
 
 func import_pack_dialog() -> void:
-	_file_dialog("Import an InkWell book", "", DisplayServer.FILE_DIALOG_MODE_OPEN_FILE, import_pack)
+	_file_dialog("Import an InkWell book", "", DisplayServer.FILE_DIALOG_MODE_OPEN_FILE, import_pack, import_start_dir())
 
 
 func export_pack(book: Dictionary, path: String) -> bool:
@@ -1529,18 +1693,27 @@ func import_pack(path: String) -> Dictionary:
 	return r
 
 
-func _file_dialog(title: String, file_name: String, mode: int, done: Callable) -> void:
-	var start := OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
+## A file (or, with FILE_DIALOG_MODE_OPEN_DIR, a folder) picker starting in `start`
+## (default Documents). Tests find the FileDialog node it adds (named FilePicker) when there's no
+## native dialog.
+func _file_dialog(title: String, file_name: String, mode: int, done: Callable, start := "") -> void:
+	if start.is_empty():
+		start = OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
+	var dirs := mode == DisplayServer.FILE_DIALOG_MODE_OPEN_DIR
+	var filters := PackedStringArray() if dirs else PackedStringArray(["*.inkbook ; InkWell book"])
 	if DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE) and not AppPhone.is_android():   # (Android's picker hands back content:// links, not files)
-		DisplayServer.file_dialog_show(title, start, file_name, false, mode, PackedStringArray(["*.inkbook ; InkWell book"]),
+		DisplayServer.file_dialog_show(title, start, file_name, false, mode, filters,
 			func(ok: bool, paths: PackedStringArray, _filter: int):
 				if ok and paths.size() > 0:
 					done.call(paths[0]))
 		return
 	var fd := FileDialog.new()
+	fd.name = "FilePicker"
 	fd.access = FileDialog.ACCESS_FILESYSTEM
-	fd.file_mode = FileDialog.FILE_MODE_SAVE_FILE if mode == DisplayServer.FILE_DIALOG_MODE_SAVE_FILE else FileDialog.FILE_MODE_OPEN_FILE
-	fd.filters = PackedStringArray(["*.inkbook ; InkWell book"])
+	fd.file_mode = FileDialog.FILE_MODE_SAVE_FILE if mode == DisplayServer.FILE_DIALOG_MODE_SAVE_FILE else \
+		(FileDialog.FILE_MODE_OPEN_DIR if dirs else FileDialog.FILE_MODE_OPEN_FILE)
+	fd.filters = filters
+	fd.dir_selected.connect(func(p): done.call(p); fd.queue_free())
 	fd.current_dir = start
 	fd.current_file = file_name
 	fd.title = title
@@ -1552,6 +1725,9 @@ func _file_dialog(title: String, file_name: String, mode: int, done: Callable) -
 
 # ------------------------------------------------------------------ shared bars
 
+const MORE_BUTTON_ID := 900   # MORE menu ids for folded buttons (below: a folded menu's own ids)
+
+
 ## Wooden top bar: INKWELL, breadcrumbs (clickable), then the given buttons.
 func top_bar(crumbs: Array, buttons: Array) -> Control:
 	var bar := PanelContainer.new()
@@ -1559,8 +1735,8 @@ func top_bar(crumbs: Array, buttons: Array) -> Control:
 	s.border_width_bottom = 2
 	s.content_margin_left = 16 if not AppPhone.is_phone() else 8
 	s.content_margin_right = 16 if not AppPhone.is_phone() else 8
-	s.content_margin_top = 10
-	s.content_margin_bottom = 10
+	s.content_margin_top = 10 if not AppPhone.is_phone() else 4   # (phone buttons are 44 px tall)
+	s.content_margin_bottom = 10 if not AppPhone.is_phone() else 4
 	bar.add_theme_stylebox_override("panel", s)
 	var row := InkUI.hbox(14)
 	bar.add_child(row)
@@ -1591,6 +1767,8 @@ func top_bar(crumbs: Array, buttons: Array) -> Control:
 			b.add_theme_font_size_override("font_size", 8)
 			b.add_theme_color_override("font_color", InkUI.ON_WOOD)
 			b.add_theme_color_override("font_hover_color", InkUI.GOLD_LIGHT)
+			if AppPhone.is_phone():
+				b.custom_minimum_size.y = InkUI.TOUCH
 			b.pressed.connect(c[1])
 			b.clip_text = i > 0
 			if i > 0:
@@ -1619,12 +1797,30 @@ func top_bar(crumbs: Array, buttons: Array) -> Control:
 	more.add_child(menu)
 	row.add_child(more)
 	row.move_child(more, row.get_child_count() - buttons.size() - 1)
-	menu.id_pressed.connect(func(id): buttons[id].pressed.emit())
+	# A folded button that is itself a menu (the page's "..." - "menu_fill"/"menu_act" metas) lists
+	# its items here directly instead of one entry that opens a second menu.
+	menu.id_pressed.connect(func(id: int):
+		if id >= MORE_BUTTON_ID:
+			buttons[id - MORE_BUTTON_ID].pressed.emit()
+			return
+		for b in buttons:
+			if not b.visible and b.has_meta("menu_act"):
+				b.get_meta("menu_act").call(id)
+				return)
 	more.pressed.connect(func():
 		menu.clear()
+		for c in menu.get_children():
+			menu.remove_child(c)
+			c.queue_free()
 		for i in buttons.size():
-			if not buttons[i].visible:
-				menu.add_item(buttons[i].text.get_slice("   ", 0), i)
+			if buttons[i].visible:
+				continue
+			if buttons[i].has_meta("menu_fill"):
+				if menu.item_count > 0:
+					menu.add_separator()
+				buttons[i].get_meta("menu_fill").call(menu)
+			else:
+				menu.add_item(buttons[i].text.get_slice("   ", 0), MORE_BUTTON_ID + i)
 		menu.position = Vector2i(more.global_position + Vector2(0, more.size.y + 2))
 		menu.popup())
 	InkUI.on_width(bar, func(_width: float):
@@ -1644,9 +1840,12 @@ func top_bar(crumbs: Array, buttons: Array) -> Control:
 		var more_w := more.get_combined_minimum_size().x + 14.0
 		for b in buttons:
 			b.visible = true
-		while need > room and hidden < buttons.size() - (0 if AppPhone.is_phone() and buttons.size() > 1 else 1):
-			need -= (buttons[hidden] as Control).get_combined_minimum_size().x + 14.0
-			buttons[hidden].visible = false
+		# A button with the "pin" meta (the screen's main action, e.g. TODAY) never folds away.
+		var foldable: Array = buttons.filter(func(b): return not b.get_meta("pin", false))
+		var keep := 0 if (AppPhone.is_phone() and buttons.size() > 1) or foldable.size() < buttons.size() else 1
+		while need > room and hidden < foldable.size() - keep:
+			need -= (foldable[hidden] as Control).get_combined_minimum_size().x + 14.0
+			foldable[hidden].visible = false
 			hidden += 1
 			if hidden == 1:
 				need += more_w

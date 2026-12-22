@@ -34,6 +34,8 @@ const WRITE_FONTS := {
 	"serif": ["SERIF", "res://assets/fonts/Lora-Variable.ttf"],
 }
 
+const TOUCH := 44.0   # phone: smallest tap target (logical px)
+
 static var pixel_font: Font
 static var body_font: Font
 
@@ -94,7 +96,6 @@ static func label(text: String, size: int = 14, colour: Color = TEXT) -> Label:
 	return l
 
 
-## Pixel button. style: "paper" | "gold" | "dark" | "danger" | "red" (DELETE on the shelf card)
 ## Popup menus (MORE, + SECTION, right-click) in the paper/ink look instead of Godot's grey.
 static func style_menus(t: Theme) -> void:
 	init_fonts()
@@ -104,8 +105,9 @@ static func style_menus(t: Theme) -> void:
 	for k in ["font_color", "font_hover_color", "font_accelerator_color"]:
 		t.set_color(k, "PopupMenu", INK if k != "font_accelerator_color" else MUTED)
 	t.set_color("font_disabled_color", "PopupMenu", Color(MUTED, 0.6))
-	t.set_font_size("font_size", "PopupMenu", 15)
-	t.set_constant("v_separation", "PopupMenu", 10)
+	# phone: rows at least 44 px tall to tap (desktop keeps its compact menus)
+	t.set_font_size("font_size", "PopupMenu", 15 if not AppPhone.is_phone() else 16)
+	t.set_constant("v_separation", "PopupMenu", 10 if not AppPhone.is_phone() else 26)
 	t.set_constant("item_start_padding", "PopupMenu", 10)
 	t.set_constant("item_end_padding", "PopupMenu", 16)
 	t.set_stylebox("panel", "TooltipPanel", pad_box(PAPER_HI, INK, 8, 6))
@@ -135,16 +137,19 @@ static func _watch(node: Control, run: Callable) -> void:
 	node.tree_exiting.connect(func(): if vp.size_changed.is_connected(run): vp.size_changed.disconnect(run), CONNECT_ONE_SHOT)
 
 
+## Pixel button. style: "paper" | "gold" | "dark" | "red" (the one destructive style: DELETE).
 static func button(text: String, style: String = "paper", key_hint: String = "") -> Button:
 	init_fonts()
 	var b := Button.new()
-	b.text = text + ("   " + key_hint if not key_hint.is_empty() and not AppPhone.is_phone() else "")
+	b.text = text
+	if not key_hint.is_empty() and not AppPhone.is_phone():
+		b.tooltip_text = key_hint   # shortcut hints live in tooltips, never in the button text
 	var pv := 14 if AppPhone.is_phone() else 9   # phone: taller touch targets
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.add_theme_font_override("font", pixel_font)
 	b.add_theme_font_size_override("font_size", 8)
-	var fill: Color = {"paper": PAPER, "gold": GOLD, "dark": WOOD_SHADE, "danger": Color("e9a493"), "red": REC.darkened(0.2)}[style]
+	var fill: Color = {"paper": PAPER, "gold": GOLD, "dark": WOOD_SHADE, "red": REC.darkened(0.2)}[style]
 	var fg := ON_WOOD if style in ["dark", "red"] else INK
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, fg)
@@ -153,6 +158,8 @@ static func button(text: String, style: String = "paper", key_hint: String = "")
 	b.add_theme_stylebox_override("pressed", _bevel(GOLD, 12, pv, true))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.add_theme_stylebox_override("disabled", _bevel(fill.darkened(0.15), 12, pv))
+	if AppPhone.is_phone():
+		b.custom_minimum_size.y = TOUCH   # anything tapped is at least 44 px tall
 	return b
 
 

@@ -8,7 +8,8 @@ extends RefCounted
 
 static func build(app: InkApp, root: VBoxContainer) -> void:
 	var book := app.current_book()
-	var back := InkUI.button("BACK TO PAGE", "dark", "ESC")
+	var back := InkUI.button("BACK TO PAGE", "dark")
+	back.tooltip_text = "Back to the page (Esc)"
 	back.pressed.connect(func(): app.open_page(book.id, str(app.page.id)))
 	root.add_child(app.top_bar([["SHELF", app.show_shelf], [str(book.title).to_upper(), func(): app.open_book(book.id)],
 		[str(app.page.title).to_upper(), func(): app.open_page(book.id, str(app.page.id))], ["HISTORY"]], [back]))
@@ -114,6 +115,8 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 		b.text = str(labels[i])
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.focus_mode = Control.FOCUS_NONE
+		if phone:
+			b.custom_minimum_size.y = InkUI.TOUCH
 		b.add_theme_font_size_override("font_size", 15)
 		b.add_theme_color_override("font_color", InkUI.HEADING)
 		b.add_theme_color_override("font_hover_color", InkUI.INK)

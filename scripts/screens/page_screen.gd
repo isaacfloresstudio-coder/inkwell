@@ -12,7 +12,7 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 	var book := app.current_book()
 	var lyric := InkApp.lyric_tools_on(book)
 	if not app.focus_writing:
-		var find := InkUI.button("FIND", "dark", "CTRL+K")
+		var find := InkUI.button("FIND", "dark")
 		find.name = "FindButton"
 		find.tooltip_text = "Find a page, words in any page, or an action (Ctrl+K)"
 		find.pressed.connect(app.find_dialog)
@@ -92,15 +92,32 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 		head.add_child(title)
 		app.title_edit = title
 
-	# Status: a small coloured square by the title - click cycles IDEA -> DRAFT -> DONE.
+	# Status: a small coloured square by the title - click cycles IDEA -> DRAFT -> DONE. On a phone
+	# the square stays 18 px but sits in a 44 px tap area.
 	var dot := Button.new()
 	dot.name = "StatusDot"
-	dot.custom_minimum_size = Vector2(18, 18)
+	dot.custom_minimum_size = Vector2(18, 18) if not phone else Vector2(InkUI.TOUCH, InkUI.TOUCH)
 	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	dot.focus_mode = Control.FOCUS_NONE
 	dot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var square: Panel = null
+	if phone:
+		square = Panel.new()
+		square.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		square.custom_minimum_size = Vector2(18, 18)
+		square.set_anchors_preset(Control.PRESET_CENTER)
+		square.offset_left = -9
+		square.offset_top = -9
+		square.offset_right = 9
+		square.offset_bottom = 9
+		dot.add_child(square)
+		for st in ["normal", "hover", "pressed", "focus"]:
+			dot.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 	var set_dot := func(s: String):
 		dot.tooltip_text = "%s  (click: idea -> draft -> done)" % s.to_upper()
+		if square != null:
+			square.add_theme_stylebox_override("panel", InkUI.box(InkUI.STATUS_FILL.get(s, InkUI.PAPER), InkUI.INK, 2))
+			return
 		for st in ["normal", "hover", "pressed"]:
 			dot.add_theme_stylebox_override(st, InkUI.box(InkUI.STATUS_FILL.get(s, InkUI.PAPER), InkUI.INK if st == "normal" else InkUI.GOLD, 2))
 	set_dot.call(str(app.page.get("status", "draft")))
@@ -159,7 +176,9 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 				if is_instance_valid(side):
 					side.custom_minimum_size.y = clampf(app.root_box.size.y * 0.3, 90.0, 260.0)
 			app.root_box.resized.connect(fit_sheet)
-			side.tree_exiting.connect(func(): app.root_box.resized.disconnect(fit_sheet))
+			side.tree_exiting.connect(func():
+				if app.root_box.resized.is_connected(fit_sheet):
+					app.root_box.resized.disconnect(fit_sheet))
 			fit_sheet.call()
 		else:
 			side.custom_minimum_size.x = 320
@@ -170,6 +189,13 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 		app.rhyme_box = InkUI.vbox(10)
 		app.rhyme_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		scroll.add_child(app.rhyme_box)
+		if not phone:
+			# Nothing to rhyme yet: the panel shrinks to a slim hint at the top instead of a whole empty
+			# column (its width stays, so the paper doesn't jump as the caret moves).
+			var rb := app.rhyme_box
+			rb.minimum_size_changed.connect(func():
+				if is_instance_valid(scroll) and rb.get_meta("slim", false):
+					scroll.custom_minimum_size.y = rb.get_combined_minimum_size().y)
 		editor.caret_changed.connect(func(): _refresh_rhymes(app))
 		editor.text_changed.connect(func(): _refresh_rhymes(app))
 
@@ -255,8 +281,10 @@ static func _refresh_rhymes(app: InkApp) -> void:
 	if not AppPhone.is_phone():
 		head.add_child(InkUI.label("Ctrl+R hides", 14, InkUI.MUTED))
 	box.add_child(head)
+	_slim_rhymes(box, word.is_empty())
 	if word.is_empty():
-		var hint := InkUI.label("Put the cursor on a word - or at the end of a line - to see what rhymes with it.", 14, InkUI.MUTED)
+		var hint := InkUI.label("Rhymes for the word at the cursor show here.", 14, InkUI.MUTED)
+		hint.name = "RhymeHint"
 		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(hint)
 		return
@@ -282,6 +310,8 @@ static func _refresh_rhymes(app: InkApp) -> void:
 			b.add_theme_stylebox_override("normal", InkUI.pad_box(InkUI.PAPER, InkUI.BORDER, 7, 3))
 			b.add_theme_stylebox_override("hover", InkUI.pad_box(InkUI.GOLD_LIGHT, InkUI.INK, 7, 3))
 			b.add_theme_stylebox_override("pressed", InkUI.pad_box(InkUI.GOLD, InkUI.INK, 7, 3))
+			if AppPhone.is_phone():
+				b.custom_minimum_size = Vector2(InkUI.TOUCH, InkUI.TOUCH)
 			b.pressed.connect(func():
 				app.editor.insert_text_at_caret(w)
 				app.editor.grab_focus())
@@ -291,7 +321,20 @@ static func _refresh_rhymes(app: InkApp) -> void:
 		box.add_child(flow)
 
 
+## Desktop rhyme panel: full height with rhymes; just a slim box at the top while there's no word.
+static func _slim_rhymes(box: VBoxContainer, slim: bool) -> void:
+	var scroll := box.get_parent() as ScrollContainer
+	var side := scroll.get_parent() as Control if scroll != null else null
+	if side == null or AppPhone.is_phone():
+		return
+	box.set_meta("slim", slim)
+	side.size_flags_vertical = Control.SIZE_SHRINK_BEGIN if slim else Control.SIZE_FILL
+	scroll.custom_minimum_size.y = box.get_combined_minimum_size().y if slim else 0.0
+
+
 ## The page's "..." menu: everything that used to be a top-bar button or sat on the paper.
+## When the button itself has folded into the top bar's MORE (always on a phone), MORE lists these
+## items directly (the "menu_fill" / "menu_act" metas), so a page action is one menu away.
 static func _page_menu(app: InkApp, book: Dictionary, lyric: bool) -> Button:
 	var more := InkUI.button("..." if not AppPhone.is_phone() else "PAGE", "dark")
 	more.name = "PageMenu"
@@ -299,56 +342,68 @@ static func _page_menu(app: InkApp, book: Dictionary, lyric: bool) -> Button:
 	var menu := PopupMenu.new()
 	menu.name = "PageMenuPopup"
 	more.add_child(menu)
-	var fill := func():
+	var fill_into := func(m: PopupMenu): _fill_page_menu(app, book, lyric, m)
+	var act := func(id: int): _page_act(app, id)
+	more.set_meta("menu_fill", fill_into)
+	more.set_meta("menu_act", act)
+	menu.id_pressed.connect(act)
+	more.pressed.connect(func():
 		menu.clear()
 		for c in menu.get_children():
 			c.queue_free()
-		if lyric:
-			var sm := PopupMenu.new()
-			for i in InkLyricEdit.SECTIONS.size():
-				sm.add_item(InkLyricEdit.SECTIONS[i], 30 + i)
-				if not AppPhone.is_phone(): sm.set_item_accelerator(i, KEY_MASK_CTRL | (KEY_1 + i))
-			sm.id_pressed.connect(func(id): app.editor.insert_section(id - 30); app.editor.grab_focus())
-			menu.add_submenu_node_item("+ Section", sm, 1)
-			var linked := str(app.page.get("tapedeck", "")) != ""
-			menu.add_item(("TapeDeck - linked to " + str(app.page.get("tapedeck_song", ""))) if linked else "TapeDeck - show while recording", 2)
-		menu.add_item("History", 3)
-		if not AppPhone.is_phone(): menu.set_item_accelerator(menu.get_item_index(3), KEY_MASK_CTRL | KEY_H)
-		menu.add_item("Focus", 4)
-		if not AppPhone.is_phone(): menu.set_item_accelerator(menu.get_item_index(4), KEY_F11)
-		menu.add_separator()
-		for i in InkStore.STATUSES.size():
-			var s: String = InkStore.STATUSES[i]
-			menu.add_radio_check_item("Status: " + s.capitalize(), 10 + i)
-			menu.set_item_checked(menu.get_item_index(10 + i), str(app.page.get("status", "")) == s)
-		if str(book.kind) != "journal" and app.store.books.size() > 1:
-			var mv := PopupMenu.new()
-			var targets: Array = app.store.books.filter(func(b): return b.id != book.id and str(b.kind) != "journal")
-			for i in targets.size():
-				mv.add_item(str(targets[i].title), 100 + i)
-			mv.id_pressed.connect(func(id): app.move_page_to(targets[id - 100]))
-			if not targets.is_empty():
-				menu.add_submenu_node_item("Move to book", mv, 5)
-		menu.add_separator()
-		menu.add_item("Delete page...", 20)
-	menu.id_pressed.connect(func(id: int):
-		if id == 2:
-			app.tapedeck_dialog()
-		elif id == 3:
-			app.open_history()
-		elif id == 4:
-			app.toggle_focus()
-		elif id >= 10 and id < 10 + InkStore.STATUSES.size():
-			app.set_page_status(InkStore.STATUSES[id - 10])
-			if app.has_meta("status_dot"):
-				app.get_meta("status_dot").call(str(app.page.status))
-		elif id == 20:
-			app.delete_page_dialog())
-	more.pressed.connect(func():
-		fill.call()
+		fill_into.call(menu)
 		var anchor: Control = more if more.is_visible_in_tree() else app.find_child("TopMore", true, false)
 		menu.reset_size()
 		var x := minf(anchor.global_position.x, app.get_viewport_rect().size.x - menu.get_contents_minimum_size().x - 8.0)
 		menu.position = Vector2i(Vector2(x, anchor.global_position.y + anchor.size.y + 2))
 		menu.popup())
 	return more
+
+
+## Adds the page actions to `menu` (ids: 2 TapeDeck, 3 History, 4 Focus, 10+ status, 20 delete;
+## + Section and Move to book are submenus that handle their own picks).
+static func _fill_page_menu(app: InkApp, book: Dictionary, lyric: bool, menu: PopupMenu) -> void:
+	if lyric:
+		var sm := PopupMenu.new()
+		for i in InkLyricEdit.SECTIONS.size():
+			sm.add_item(InkLyricEdit.SECTIONS[i], 30 + i)
+			if not AppPhone.is_phone(): sm.set_item_accelerator(i, KEY_MASK_CTRL | (KEY_1 + i))
+		sm.id_pressed.connect(func(id): app.editor.insert_section(id - 30); app.editor.grab_focus())
+		menu.add_submenu_node_item("+ Section", sm, 1)
+		var linked := str(app.page.get("tapedeck", "")) != ""
+		menu.add_item(("TapeDeck - linked to " + str(app.page.get("tapedeck_song", ""))) if linked else "TapeDeck - show while recording", 2)
+	menu.add_item("History", 3)
+	if not AppPhone.is_phone(): menu.set_item_accelerator(menu.get_item_index(3), KEY_MASK_CTRL | KEY_H)
+	if not AppPhone.is_phone():   # (focus = full screen on a PC; a phone page already fills the screen)
+		menu.add_item("Focus", 4)
+		menu.set_item_accelerator(menu.get_item_index(4), KEY_F11)
+	menu.add_separator()
+	for i in InkStore.STATUSES.size():
+		var s: String = InkStore.STATUSES[i]
+		menu.add_radio_check_item("Status: " + s.capitalize(), 10 + i)
+		menu.set_item_checked(menu.get_item_index(10 + i), str(app.page.get("status", "")) == s)
+	if str(book.kind) != "journal" and app.store.books.size() > 1:
+		var mv := PopupMenu.new()
+		var targets: Array = app.store.books.filter(func(b): return b.id != book.id and str(b.kind) != "journal")
+		for i in targets.size():
+			mv.add_item(str(targets[i].title), 100 + i)
+		mv.id_pressed.connect(func(id): app.move_page_to(targets[id - 100]))
+		if not targets.is_empty():
+			menu.add_submenu_node_item("Move to book", mv, 5)
+	menu.add_separator()
+	menu.add_item("Delete page...", 20)
+
+
+static func _page_act(app: InkApp, id: int) -> void:
+	if id == 2:
+		app.tapedeck_dialog()
+	elif id == 3:
+		app.open_history()
+	elif id == 4:
+		app.toggle_focus()
+	elif id >= 10 and id < 10 + InkStore.STATUSES.size():
+		app.set_page_status(InkStore.STATUSES[id - 10])
+		if app.has_meta("status_dot"):
+			app.get_meta("status_dot").call(str(app.page.status))
+	elif id == 20:
+		app.delete_page_dialog()

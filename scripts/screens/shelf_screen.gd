@@ -5,27 +5,38 @@ extends RefCounted
 ## first, every book, then a dashed + for a new one), a paper card for the selected book (its
 ## pages - click one to open it - and OPEN / + PAGE / EDIT / DELETE) and SAVED IN at the bottom.
 ## Click a book = select it; double-click, Enter or OPEN = open it where you left off.
-## Keys: arrows pick a book, 1-9 open that page, F2 book settings, Delete deletes (asks first).
+## Keys: arrows pick a book, 1-9 open that page, F2 edits the book, Delete deletes (asks first).
 
 
 static func build(app: InkApp, root: VBoxContainer) -> void:
 	var imp := InkUI.button("IMPORT", "dark")
-	imp.tooltip_text = "Bring in an .inkbook (a book exported from InkWell)"
+	imp.tooltip_text = "Bring in an .inkbook (a book sent from InkWell on another device)"
+	imp.name = "ImportBook"
 	imp.pressed.connect(app.import_pack_dialog)
+	var send := InkUI.button("SEND", "dark")
+	send.name = "SendBook"
+	send.tooltip_text = "Pack the selected book into one file (every page and its history) to move it to another device or keep as a backup - saved in %s" % ("Download" if AppPhone.is_phone() else "Documents/InkWell Exports")
+	send.pressed.connect(func(): app.send_book(app.store.find_book(app.shelf_selection())))
 	var settings := InkUI.button("SETTINGS", "dark")
 	settings.tooltip_text = "Writing font, text size, display size, spellcheck (Ctrl+,)"
 	settings.pressed.connect(app.settings_dialog)
-	root.add_child(app.top_bar([["SHELF"]], [imp, settings]))
+	root.add_child(app.top_bar([["SHELF"]], [imp, send, settings]))
 
 	var main := InkUI.hbox(10)
 	main.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(InkUI.margin(main, 10, 10, 10, 10))
 	main.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
 
+	var left := InkUI.vbox(6)
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	main.add_child(left)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	main.add_child(scroll)
+	left.add_child(scroll)
+	if app.store.books.size() <= 1:   # only Scratch: say what to do first
+		left.add_child(_first_run_hint(app))
 	var case := InkBookcase.new()
 	case.name = "Bookcase"
 	case.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -63,6 +74,26 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 		card.visible = w >= 700.0)
 
 	root.add_child(_footer(app))
+
+
+## Under an empty shelf: how to start (phone: no Ctrl wording, and IMPORT right here since the
+## phone's top bar folds it into MORE).
+static func _first_run_hint(app: InkApp) -> Control:
+	var phone := AppPhone.is_phone()
+	var box := InkUI.vbox(10)
+	box.name = "FirstRunHint"
+	var l := InkUI.label("+ new book  ·  IMPORT a book from another device" if phone else "+ new book  ·  Ctrl+K find anything  ·  IMPORT a book from another device", 15, InkUI.ON_WOOD)
+	l.name = "FirstRunText"
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(l)
+	if phone:
+		var imp := InkUI.button("IMPORT", "dark")
+		imp.name = "HintImport"
+		imp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		imp.pressed.connect(app.import_pack_dialog)
+		box.add_child(imp)
+	return InkUI.margin(box, 12, 4, 12, 10)
 
 
 ## The selected book's card: colour strip, title, what it is, its pages, and the actions.
@@ -152,8 +183,9 @@ static func fill_card(app: InkApp) -> void:
 		app.new_page())
 	var edit := InkUI.button("EDIT", "dark")
 	edit.name = "CardEdit"
-	edit.tooltip_text = "Title, kind, colour, lyric tools, export (F2)"
+	edit.tooltip_text = "Title, kind, colour, lyric tools (F2)"
 	edit.pressed.connect(func(): app.book_dialog(book))
+	add.visible = not scratch   # Scratch is one running page
 	for b in [open, add, edit]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size.y = 40   # same height as TapeDeck's card buttons
@@ -248,8 +280,10 @@ static func _book_menu(app: InkApp, spine: Control, id: String) -> void:
 	var menu := PopupMenu.new()
 	menu.name = "BookMenu"
 	menu.add_item("Open", 1)
-	menu.add_item("Today's entry" if str(book.kind) == "journal" else "New page", 2)
-	menu.add_item("Book settings...", 3)
+	if id != InkStore.SCRAPS_ID:
+		menu.add_item("Today's entry" if str(book.kind) == "journal" else "New page", 2)
+	menu.add_item("Edit book...", 3)
+	menu.add_item("Send (one file)", 5)
 	if id != InkStore.SCRAPS_ID:
 		menu.add_separator()
 		menu.add_item("Delete book...", 4)
@@ -263,7 +297,9 @@ static func _book_menu(app: InkApp, spine: Control, id: String) -> void:
 		elif item == 3:
 			app.book_dialog(app.store.find_book(id))
 		elif item == 4:
-			app.delete_book_dialog(app.store.find_book(id)))
+			app.delete_book_dialog(app.store.find_book(id))
+		elif item == 5:
+			app.send_book(app.store.find_book(id)))
 	menu.popup_hide.connect(menu.queue_free)
 	menu.reset_size()
 	var p := spine.get_global_mouse_position()

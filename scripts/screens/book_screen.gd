@@ -9,11 +9,19 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 	if str(book.kind) == "journal":
 		InkJournal.build(app, root)
 		return
-	var settings := InkUI.button("BOOK SETTINGS", "dark")
+	var settings := InkUI.button("EDIT BOOK", "dark")
+	settings.name = "EditBook"
+	settings.tooltip_text = "Title, kind, colour, lyric tools"
 	settings.pressed.connect(func(): app.book_dialog(book))
-	var new_page := InkUI.button("+ PAGE", "gold", "CTRL+N")
-	new_page.pressed.connect(app.new_page)
-	root.add_child(app.top_bar([["SHELF", app.show_shelf], [str(book.title).to_upper()]], [settings, new_page]))
+	var buttons: Array = [settings]
+	var scratch: bool = book.id == InkStore.SCRAPS_ID   # one running page: no + PAGE
+	if not scratch:
+		var new_page := InkUI.button("+ PAGE", "gold")
+		new_page.name = "NewPage"
+		new_page.tooltip_text = "New page in this book (Ctrl+N)"
+		new_page.pressed.connect(app.new_page)
+		buttons.append(new_page)
+	root.add_child(app.top_bar([["SHELF", app.show_shelf], [str(book.title).to_upper()]], buttons))
 
 	var p := InkUI.panel(InkUI.PAPER, 0)
 	p.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -29,22 +37,34 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 	sw.add_theme_stylebox_override("panel", InkUI.box(InkUI.book_colour(int(book.colour)), InkUI.INK, 2))
 	head.add_child(sw)
 	var title := InkUI.px(str(book.title).to_upper(), 16)
+	title.name = "BookTitle"
 	title.clip_text = true
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	title.custom_minimum_size.x = 60
-	if AppPhone.is_phone():
-		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	var kind := InkUI.px(str(book.kind).to_upper(), 8, InkUI.INK)
 	kind.add_theme_stylebox_override("normal", InkUI.pad_box(InkUI.PAPER_HI, InkUI.INK, 5, 4))
 	head.add_child(kind)
-	var note := InkUI.label(str(book.note) if not str(book.note).is_empty() else "Drag pages to reorder.", 14, InkUI.MUTED)
+	var note := InkUI.label(str(book.note), 14, InkUI.MUTED)
 	note.clip_text = true
+	note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(note)
-	note.visible = not AppPhone.is_phone()   # phone: no room beside the title
-	head.add_child(InkUI.label("%d page%s" % [book.pages.size(), "" if book.pages.size() == 1 else "s"], 14, InkUI.MUTED))
-	col.add_child(InkUI.margin(head, 20 if not AppPhone.is_phone() else 12, 16, 20 if not AppPhone.is_phone() else 12, 14))
+	note.visible = not AppPhone.is_phone() and not str(book.note).is_empty()   # phone: no room beside the title
+	if not note.visible:
+		head.add_child(InkUI.spacer())
+	var count := InkUI.label("%d page%s" % [book.pages.size(), "" if book.pages.size() == 1 else "s"], 14, InkUI.MUTED)
+	head.add_child(count)
+	count.visible = not AppPhone.is_phone()   # phone: the title needs the room (the list shows the pages)
+	var side_m := 20 if not AppPhone.is_phone() else 12
+	col.add_child(InkUI.margin(head, side_m, 16, side_m, 14))
+	# The title takes the room its text needs (the note gives way first); it only clips when the
+	# window can't fit the swatch, kind and page count beside it.
+	var text_w := InkUI.pixel_font.get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 2.0
+	title.custom_minimum_size.x = minf(text_w, 200.0)
+	InkUI.on_width(head, func(_w: float):
+		var others := 28.0 + kind.get_combined_minimum_size().x + (count.get_combined_minimum_size().x + 14.0 if count.visible else 0.0) + 14.0 * 3.0
+		var room := app.content_width() - side_m * 2.0 - 4.0 - others
+		title.custom_minimum_size.x = clampf(room, 40.0, text_w))
 	var rule := ColorRect.new()
 	rule.color = InkUI.BORDER
 	rule.custom_minimum_size.y = 2
@@ -59,9 +79,15 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 	scroll.add_child(InkUI.margin(list, 12, 6, 12, 12))
 	list.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if book.pages.is_empty():
-		list.add_child(InkUI.margin(InkUI.label("No pages yet - Ctrl+N or + PAGE starts one.", 16, InkUI.MUTED), 10, 20, 10, 0))
+		var none := InkUI.label("No pages yet - + PAGE starts one." if AppPhone.is_phone() else "No pages yet - Ctrl+N or + PAGE starts one.", 16, InkUI.MUTED)
+		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		list.add_child(InkUI.margin(none, 10, 20, 10, 0))
 	for i in book.pages.size():
 		list.add_child(_row(app, book, i))
+	if book.pages.size() > 1 and not AppPhone.is_phone():
+		var hint := InkUI.label("Drag pages to reorder.", 14, InkUI.MUTED)
+		hint.name = "DragHint"
+		list.add_child(InkUI.margin(hint, 10, 12, 10, 0))
 
 
 static func _row(app: InkApp, book: Dictionary, i: int) -> Control:
