@@ -116,9 +116,10 @@ func _draw() -> void:
 			var yy := float(a.end.y) - 3.0
 			var x1 := float(b.position.x) if b.position.y == a.position.y else size.x - 14.0
 			_squiggle(float(a.position.x), x1, yy)
-	# Repeated sections: the tag line shows what it repeats, greyed.
+	# Repeated sections: the tag line shows what it repeats, greyed - unless Tab can finish the tag
+	# being typed on that line (its ghost + "Tab" chip win; one hint at a time).
 	for line in repeats:
-		if line < first or line > last:
+		if line < first or line > last or not shows_repeat_hint(line):
 			continue
 		var end := get_rect_at_line_column(line, get_line(line).length())
 		if end.position.x < 0:
@@ -322,6 +323,13 @@ func accept_tag() -> bool:
 	end_complex_operation()
 	_refresh_repeats()
 	return true
+
+
+## A tag line's greyed "repeats: ..." shows unless Tab can finish the tag being typed there.
+func shows_repeat_hint(line: int) -> bool:
+	if not repeats.has(line):
+		return false
+	return not (line == get_caret_line() and has_focus() and not tag_suggestion().is_empty())
 
 
 ## The rest of the suggested tag, greyed after the caret, with a "Tab" hint.
