@@ -1792,9 +1792,12 @@ func top_bar(crumbs: Array, buttons: Array) -> Control:
 		var more_w := more.get_combined_minimum_size().x + 14.0
 		for b in buttons:
 			b.visible = true
-		while need > room and hidden < buttons.size() - (0 if AppPhone.is_phone() and buttons.size() > 1 else 1):
-			need -= (buttons[hidden] as Control).get_combined_minimum_size().x + 14.0
-			buttons[hidden].visible = false
+		# A button with the "pin" meta (the screen's main action, e.g. TODAY) never folds away.
+		var foldable: Array = buttons.filter(func(b): return not b.get_meta("pin", false))
+		var keep := 0 if (AppPhone.is_phone() and buttons.size() > 1) or foldable.size() < buttons.size() else 1
+		while need > room and hidden < foldable.size() - keep:
+			need -= (foldable[hidden] as Control).get_combined_minimum_size().x + 14.0
+			foldable[hidden].visible = false
 			hidden += 1
 			if hidden == 1:
 				need += more_w

@@ -71,12 +71,14 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 	main.add_child(cal)
 	if not phone:
 		InkUI.on_width(main, func(_w: float): cal.custom_minimum_size.x = clampf(app.content_width() * 0.55, 0.0, 420.0))
-	var cell := Vector2(48, 44) if not phone else Vector2(40, 36)
+	var cell := Vector2(48, 44) if not phone else Vector2(36, 44)   # phone: columns share the width, 44 px to tap
 	var cv := InkUI.vbox(12)
 	cal.add_child(cv)
 	var nav := InkUI.hbox(8)
 	var prev := InkUI.button("<")
 	prev.name = "MonthPrev"
+	if phone:
+		prev.custom_minimum_size = Vector2(44, 44)
 	prev.pressed.connect(func(): app.journal_month = shift_month(app.journal_month, -1); app.open_book(book.id))
 	nav.add_child(prev)
 	var title := InkUI.px("%s %s" % [MONTHS[int(app.journal_month.substr(5, 2)) - 1].to_upper(), app.journal_month.left(4)], 8)
@@ -85,6 +87,8 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 	nav.add_child(title)
 	var next := InkUI.button(">")
 	next.name = "MonthNext"
+	if phone:
+		next.custom_minimum_size = Vector2(44, 44)
 	next.disabled = app.journal_month >= today.left(7)
 	next.pressed.connect(func(): app.journal_month = shift_month(app.journal_month, 1); app.open_book(book.id))
 	nav.add_child(next)
@@ -97,6 +101,8 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 		var l := InkUI.px(d, 8, InkUI.MUTED)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.custom_minimum_size.x = cell.x
+		if phone:
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(l)
 	var written := app.store.journal_days(book)
 	var first := Time.get_datetime_dict_from_datetime_string(app.journal_month + "-01T12:00:00", true)
@@ -108,6 +114,8 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 		b.name = "Day_" + date
 		b.text = str(day)
 		b.custom_minimum_size = cell
+		if phone:
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.focus_mode = Control.FOCUS_NONE
 		b.disabled = date > today
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -132,7 +140,9 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 
 	# Entries
 	var list_panel := InkUI.panel(InkUI.PAPER, 0)
+	list_panel.name = "JournalEntries"
 	list_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL   # phone: the rest of the height under the calendar
 	main.add_child(list_panel)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -179,7 +189,7 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 		list.add_child(row)
 		shown += 1
 	if shown == 0:
-		var none := InkUI.label("No entries yet. TODAY (Ctrl+N) starts one - or click any day in the calendar.", 16, InkUI.MUTED)
+		var none := InkUI.label("No entries yet. TODAY starts one - or tap any day in the calendar." if phone else "No entries yet. TODAY (Ctrl+N) starts one - or click any day in the calendar.", 16, InkUI.MUTED)
 		none.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		none.custom_minimum_size.x = 120
 		list.add_child(InkUI.margin(none, 6, 16, 6, 0))
