@@ -9,11 +9,19 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 	if str(book.kind) == "journal":
 		InkJournal.build(app, root)
 		return
-	var settings := InkUI.button("BOOK SETTINGS", "dark")
+	var settings := InkUI.button("EDIT BOOK", "dark")
+	settings.name = "EditBook"
+	settings.tooltip_text = "Title, kind, colour, lyric tools"
 	settings.pressed.connect(func(): app.book_dialog(book))
-	var new_page := InkUI.button("+ PAGE", "gold", "CTRL+N")
-	new_page.pressed.connect(app.new_page)
-	root.add_child(app.top_bar([["SHELF", app.show_shelf], [str(book.title).to_upper()]], [settings, new_page]))
+	var buttons: Array = [settings]
+	var scratch: bool = book.id == InkStore.SCRAPS_ID   # one running page: no + PAGE
+	if not scratch:
+		var new_page := InkUI.button("+ PAGE", "gold")
+		new_page.name = "NewPage"
+		new_page.tooltip_text = "New page in this book (Ctrl+N)"
+		new_page.pressed.connect(app.new_page)
+		buttons.append(new_page)
+	root.add_child(app.top_bar([["SHELF", app.show_shelf], [str(book.title).to_upper()]], buttons))
 
 	var p := InkUI.panel(InkUI.PAPER, 0)
 	p.size_flags_vertical = Control.SIZE_EXPAND_FILL

@@ -24,6 +24,7 @@ const MIN_SIZE := Vector2(640, 480)    # small enough to snap InkWell to half a 
 static var root_override := ""
 static var tapedeck_root_override := ""   # tests: a TapeDeck library folder
 static var inbox_override := ""           # tests: where the PocketLog pack is written
+static var export_dir_override := ""      # tests: where SEND writes the .inkbook
 
 var store: InkStore
 var words := InkWords.new()
@@ -331,7 +332,7 @@ func delete_book_dialog(book: Dictionary) -> void:
 	var cancel := InkUI.button("CANCEL")
 	cancel.pressed.connect(close_overlay)
 	row.add_child(cancel)
-	var del := InkUI.button("DELETE BOOK", "danger")
+	var del := InkUI.button("DELETE BOOK", "red")
 	del.pressed.connect(func():
 		close_overlay()
 		store.trash_book(book)
@@ -587,7 +588,7 @@ func delete_page_dialog() -> void:
 	var cancel := InkUI.button("CANCEL")
 	cancel.pressed.connect(close_overlay)
 	row.add_child(cancel)
-	var del := InkUI.button("DELETE PAGE", "danger")
+	var del := InkUI.button("DELETE PAGE", "red")
 	del.pressed.connect(func():
 		var book := current_book()
 		dirty = false
@@ -1135,11 +1136,23 @@ func close_overlay() -> void:
 		editor.grab_focus.call_deferred()
 
 
-## New book (book = {}) or edit an existing one.
+## A row of choices: one line on desktop; on a phone it wraps instead of running off the screen.
+static func _wrap_row(sep: int) -> Container:
+	if not AppPhone.is_phone():
+		return InkUI.hbox(sep)
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 6)
+	flow.add_theme_constant_override("v_separation", 6)
+	return flow
+
+
+## NEW BOOK (book = {}) or EDIT BOOK. Deleting lives on the shelf card, its right-click menu and
+## the Delete key; SEND (one file to move or back up the book) is on the shelf's top bar.
 func book_dialog(book: Dictionary) -> void:
 	var editing := not book.is_empty()
 	var v := _overlay(540)
-	v.add_child(InkUI.px("BOOK SETTINGS" if editing else "NEW BOOK", 16))
+	v.name = "BookDialog"
+	v.add_child(InkUI.px("EDIT BOOK" if editing else "NEW BOOK", 16))
 	v.add_child(InkUI.px("TITLE", 8, InkUI.MUTED))
 	var title := InkUI.line_edit(str(book.get("title", "")))
 	title.placeholder_text = "e.g. Night Drive"
@@ -1151,7 +1164,7 @@ func book_dialog(book: Dictionary) -> void:
 	var tools := [bool(book.get("lyric_tools", true))]
 	if book.get("id", "") != InkStore.SCRAPS_ID:
 		v.add_child(InkUI.px("KIND", 8, InkUI.MUTED))
-		var kinds := InkUI.hbox(8)
+		var kinds := _wrap_row(8)
 		var hints := {"lyrics": "syllables, rhymes, sections", "poems": "syllables + rhymes", "journal": "plain writing"}
 		var kind_buttons: Array = []
 		for k in InkStore.KINDS:
@@ -1166,7 +1179,7 @@ func book_dialog(book: Dictionary) -> void:
 			kinds.add_child(b)
 		v.add_child(kinds)
 		v.add_child(InkUI.px("LYRIC TOOLS (LYRICS + POEMS BOOKS)", 8, InkUI.MUTED))
-		var tools_row := InkUI.hbox(8)
+		var tools_row := _wrap_row(8)
 		var tool_buttons: Array = []
 		for on in [true, false]:
 			var tb := InkUI.button("SYLLABLES + RHYMES" if on else "PLAIN PAGE", "gold" if on == tools[0] else "paper")
@@ -1181,11 +1194,12 @@ func book_dialog(book: Dictionary) -> void:
 			tools_row.add_child(tb)
 		v.add_child(tools_row)
 		v.add_child(InkUI.px("COLOUR", 8, InkUI.MUTED))
-		var cols := InkUI.hbox(10)
+		var cols := _wrap_row(10)
 		var swatches: Array = []
 		for i in InkUI.BOOK_COLOURS.size():
 			var s := Button.new()
-			s.custom_minimum_size = Vector2(36, 36)
+			s.name = "Colour%d" % i
+			s.custom_minimum_size = Vector2(36, 36) if not AppPhone.is_phone() else Vector2(44, 44)
 			s.focus_mode = Control.FOCUS_NONE
 			s.add_theme_stylebox_override("normal", InkUI.box(InkUI.BOOK_COLOURS[i], InkUI.GOLD_LIGHT if i == colour[0] else InkUI.INK, 4 if i == colour[0] else 2))
 			s.add_theme_stylebox_override("hover", InkUI.box(InkUI.BOOK_COLOURS[i], InkUI.GOLD_LIGHT, 4))
@@ -1201,27 +1215,12 @@ func book_dialog(book: Dictionary) -> void:
 	note.placeholder_text = "optional - e.g. EP, summer 2027"
 	v.add_child(note)
 	var row := InkUI.hbox(10)
-	if editing:
-		var ex := InkUI.button("EXPORT .INKBOOK")
-		ex.tooltip_text = "One file with every page and its history - to back up or move to another PC"
-		ex.pressed.connect(func(): close_overlay(); export_pack_dialog(book))
-		row.add_child(ex)
-	if editing and book.id != InkStore.SCRAPS_ID:
-		var del := InkUI.button("DELETE BOOK", "danger")
-		del.pressed.connect(func():
-			if delete_armed != "book":
-				delete_armed = "book"
-				del.text = "CLICK AGAIN - MOVES TO .TRASH"
-				return
-			store.trash_book(book)
-			close_overlay()
-			show_shelf())
-		row.add_child(del)
 	row.add_child(InkUI.spacer())
 	var cancel := InkUI.button("CANCEL")
 	cancel.pressed.connect(close_overlay)
 	row.add_child(cancel)
 	var ok := InkUI.button("SAVE" if editing else "CREATE", "gold")
+	ok.name = "BookSave"
 	var submit := func():
 		if editing:
 			book["lyric_tools"] = tools[0]
@@ -1501,16 +1500,60 @@ func tapedeck_dialog() -> void:
 
 # ------------------------------------------------------------------ .inkbook
 
-func export_pack_dialog(book: Dictionary) -> void:
-	var name := InkStore.safe_name(str(book.title)) + ".inkbook"
-	_file_dialog("Export " + str(book.title), name, DisplayServer.FILE_DIALOG_MODE_SAVE_FILE, func(path: String):
-		if not path.to_lower().ends_with(".inkbook"):
-			path += ".inkbook"
-		export_pack(book, path))
+## Where SEND puts a book's file: Documents/InkWell Exports on a PC; Download on a phone (where
+## Quick Share, browsers and email put files, so it's easy to pass on).
+static func send_dir() -> String:
+	if not export_dir_override.is_empty():
+		return export_dir_override
+	if AppPhone.is_android():
+		return "/storage/emulated/0/Download"
+	return OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS).path_join("InkWell Exports")
+
+
+## SEND: the book - every page and its history - packed into one .inkbook file, to move it to
+## another device or keep as a backup. Sending the same book again replaces its old file.
+## Desktop opens the folder; a phone says where it went. Returns the file's path ("" = failed).
+func send_book(book: Dictionary) -> String:
+	if book.is_empty():
+		return ""
+	save_now()
+	var dir := send_dir()
+	DirAccess.make_dir_recursive_absolute(dir)
+	var file_name := InkStore.safe_name(str(book.title))
+	if file_name.is_empty():
+		file_name = "Book"
+	var path := dir.path_join(file_name + ".inkbook")
+	var tmp := path + ".part"
+	var ok := store.export_book(book, tmp)
+	if ok:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+		ok = DirAccess.rename_absolute(tmp, path) == OK
+	if not ok:
+		if FileAccess.file_exists(tmp):
+			DirAccess.remove_absolute(tmp)
+		flash("Couldn't write " + AppPhone.show_path(path))
+		return ""
+	if AppPhone.is_phone():
+		flash("Saved to %s: %s" % ["Download" if export_dir_override.is_empty() else dir.get_file(), path.get_file()])
+	else:
+		flash("Saved %s in %s" % [path.get_file(), dir.get_file()])
+		if export_dir_override.is_empty() and DisplayServer.get_name() != "headless":
+			OS.shell_open(dir)
+	return path
+
+
+## IMPORT starts in Downloads when there is one (Quick Share, browsers and email put files
+## there), else Documents.
+static func import_start_dir() -> String:
+	var dl := "/storage/emulated/0/Download" if AppPhone.is_android() else OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS)
+	if not dl.is_empty() and DirAccess.dir_exists_absolute(dl):
+		return dl
+	return OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
 
 
 func import_pack_dialog() -> void:
-	_file_dialog("Import an InkWell book", "", DisplayServer.FILE_DIALOG_MODE_OPEN_FILE, import_pack)
+	_file_dialog("Import an InkWell book", "", DisplayServer.FILE_DIALOG_MODE_OPEN_FILE, import_pack, import_start_dir())
 
 
 func export_pack(book: Dictionary, path: String) -> bool:
@@ -1529,18 +1572,27 @@ func import_pack(path: String) -> Dictionary:
 	return r
 
 
-func _file_dialog(title: String, file_name: String, mode: int, done: Callable) -> void:
-	var start := OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
+## A file (or, with FILE_DIALOG_MODE_OPEN_DIR, a folder) picker starting in `start`
+## (default Documents). Tests find the FileDialog node it adds (named FilePicker) when there's no
+## native dialog.
+func _file_dialog(title: String, file_name: String, mode: int, done: Callable, start := "") -> void:
+	if start.is_empty():
+		start = OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
+	var dirs := mode == DisplayServer.FILE_DIALOG_MODE_OPEN_DIR
+	var filters := PackedStringArray() if dirs else PackedStringArray(["*.inkbook ; InkWell book"])
 	if DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE) and not AppPhone.is_android():   # (Android's picker hands back content:// links, not files)
-		DisplayServer.file_dialog_show(title, start, file_name, false, mode, PackedStringArray(["*.inkbook ; InkWell book"]),
+		DisplayServer.file_dialog_show(title, start, file_name, false, mode, filters,
 			func(ok: bool, paths: PackedStringArray, _filter: int):
 				if ok and paths.size() > 0:
 					done.call(paths[0]))
 		return
 	var fd := FileDialog.new()
+	fd.name = "FilePicker"
 	fd.access = FileDialog.ACCESS_FILESYSTEM
-	fd.file_mode = FileDialog.FILE_MODE_SAVE_FILE if mode == DisplayServer.FILE_DIALOG_MODE_SAVE_FILE else FileDialog.FILE_MODE_OPEN_FILE
-	fd.filters = PackedStringArray(["*.inkbook ; InkWell book"])
+	fd.file_mode = FileDialog.FILE_MODE_SAVE_FILE if mode == DisplayServer.FILE_DIALOG_MODE_SAVE_FILE else \
+		(FileDialog.FILE_MODE_OPEN_DIR if dirs else FileDialog.FILE_MODE_OPEN_FILE)
+	fd.filters = filters
+	fd.dir_selected.connect(func(p): done.call(p); fd.queue_free())
 	fd.current_dir = start
 	fd.current_file = file_name
 	fd.title = title

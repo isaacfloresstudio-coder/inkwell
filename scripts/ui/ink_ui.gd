@@ -94,7 +94,6 @@ static func label(text: String, size: int = 14, colour: Color = TEXT) -> Label:
 	return l
 
 
-## Pixel button. style: "paper" | "gold" | "dark" | "danger" | "red" (DELETE on the shelf card)
 ## Popup menus (MORE, + SECTION, right-click) in the paper/ink look instead of Godot's grey.
 static func style_menus(t: Theme) -> void:
 	init_fonts()
@@ -135,6 +134,7 @@ static func _watch(node: Control, run: Callable) -> void:
 	node.tree_exiting.connect(func(): if vp.size_changed.is_connected(run): vp.size_changed.disconnect(run), CONNECT_ONE_SHOT)
 
 
+## Pixel button. style: "paper" | "gold" | "dark" | "red" (the one destructive style: DELETE).
 static func button(text: String, style: String = "paper", key_hint: String = "") -> Button:
 	init_fonts()
 	var b := Button.new()
@@ -144,7 +144,7 @@ static func button(text: String, style: String = "paper", key_hint: String = "")
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.add_theme_font_override("font", pixel_font)
 	b.add_theme_font_size_override("font_size", 8)
-	var fill: Color = {"paper": PAPER, "gold": GOLD, "dark": WOOD_SHADE, "danger": Color("e9a493"), "red": REC.darkened(0.2)}[style]
+	var fill: Color = {"paper": PAPER, "gold": GOLD, "dark": WOOD_SHADE, "red": REC.darkened(0.2)}[style]
 	var fg := ON_WOOD if style in ["dark", "red"] else INK
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, fg)

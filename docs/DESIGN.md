@@ -57,7 +57,7 @@ A desktop notebook for lyrics, poems, and journal writing, built as part of the 
 ### Book
 - **Page list** with a title, the first line as a preview, a status chip (IDEA / DRAFT / DONE), the last-edited date and a word count.
 - **Reorder** by dragging. The order matters for an album tracklist.
-- **Book settings:** title, kind, colour, and an optional note (e.g. "EP, summer 2027").
+- **EDIT BOOK** (card EDIT / F2): title, kind, colour, and an optional note (e.g. "EP, summer 2027"). Deleting is on the card, its right-click menu and the Delete key only.
 
 ### Page (the editor)
 - **Title, then the text.**
@@ -147,7 +147,7 @@ Documents/InkWell/                       (root; changeable in Settings)
   - TODAY or Ctrl+N opens today's page. Pages are `yyyy-mm-dd.md` with a fixed date title.
   - A day you open but don't write in leaves no file behind.
 - **`.inkbook`:**
-  - A zip of `inkbook.json` (`format: inkwell.book/1`), `book.json`, `pages/*.md` and `history/<id>/*.md`. Export it from Book Settings; import with IMPORT on the shelf, or by opening the file with InkWell.
+  - A zip of `inkbook.json` (`format: inkwell.book/1`), `book.json`, `pages/*.md` and `history/<id>/*.md`. **SEND** (shelf top bar, or a book's right-click menu) writes `Documents/InkWell Exports/<Book>.inkbook` and opens that folder; a phone writes `Download/<Book>.inkbook` and says so. Sending the same book again replaces its file. IMPORT on the shelf (its picker starts in Downloads when there is one), or opening the file with InkWell, brings it in.
   - Importing a book that's already on the shelf backs it up to `<root>/.backups`. Each page is replaced only when the pack's copy is newer (`updated`); local-only pages are kept, new ones added. Re-importing the same pack changes nothing.
 
 ## 6e. Phase 4 notes: suite links
@@ -202,7 +202,7 @@ Documents/InkWell/                       (root; changeable in Settings)
   - Move to book, as a submenu;
   - Delete page..., which asks for confirmation in a dialog.
 - **Paper:** the status is a square before the title (`StatusDot`; click cycles it). The footer shows only "N words", with lines and sections in its tooltip, plus SAVED.
-- **Lyric tools per book:** `book.json` `lyric_tools` (default true; set in Book settings). `InkApp.lyric_tools_on(book)` is false for journals and for books with the tools off: a plain page with no gutters and no rhyme panel.
+- **Lyric tools per book:** `book.json` `lyric_tools` (default true; set in EDIT BOOK). `InkApp.lyric_tools_on(book)` is false for journals and for books with the tools off: a plain page with no gutters and no rhyme panel.
 - The shelf's side panel is RECENT plus QUICK (Find anything, Jot in Scratch, New page).
 - Tests: `tests/navigation_smoke_test.gd` covers the sidebar, Ctrl+\, Ctrl+K words/actions/arrows, Move to book and the plain-page book.
 

@@ -47,9 +47,14 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 	var today := Time.get_date_string_from_system()
 	if app.journal_month.is_empty():
 		app.journal_month = today.left(7)
-	var settings := InkUI.button("BOOK SETTINGS", "dark")
+	var settings := InkUI.button("EDIT BOOK", "dark")
+	settings.name = "EditBook"
+	settings.tooltip_text = "Title, kind, colour, lyric tools"
 	settings.pressed.connect(func(): app.book_dialog(book))
-	var today_btn := InkUI.button("TODAY", "gold", "CTRL+N")
+	var today_btn := InkUI.button("TODAY", "gold")
+	today_btn.name = "TodayButton"
+	today_btn.tooltip_text = "Today's entry (Ctrl+N)"
+	today_btn.set_meta("pin", true)   # never folded into MORE (the phone's main action here)
 	today_btn.pressed.connect(app.new_page)
 	root.add_child(app.top_bar([["SHELF", app.show_shelf], [str(book.title).to_upper()]], [settings, today_btn]))
 

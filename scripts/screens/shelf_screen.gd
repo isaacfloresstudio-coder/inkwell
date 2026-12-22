@@ -5,17 +5,22 @@ extends RefCounted
 ## first, every book, then a dashed + for a new one), a paper card for the selected book (its
 ## pages - click one to open it - and OPEN / + PAGE / EDIT / DELETE) and SAVED IN at the bottom.
 ## Click a book = select it; double-click, Enter or OPEN = open it where you left off.
-## Keys: arrows pick a book, 1-9 open that page, F2 book settings, Delete deletes (asks first).
+## Keys: arrows pick a book, 1-9 open that page, F2 edits the book, Delete deletes (asks first).
 
 
 static func build(app: InkApp, root: VBoxContainer) -> void:
 	var imp := InkUI.button("IMPORT", "dark")
-	imp.tooltip_text = "Bring in an .inkbook (a book exported from InkWell)"
+	imp.tooltip_text = "Bring in an .inkbook (a book sent from InkWell on another device)"
+	imp.name = "ImportBook"
 	imp.pressed.connect(app.import_pack_dialog)
+	var send := InkUI.button("SEND", "dark")
+	send.name = "SendBook"
+	send.tooltip_text = "Pack the selected book into one file (every page and its history) to move it to another device or keep as a backup - saved in %s" % ("Download" if AppPhone.is_phone() else "Documents/InkWell Exports")
+	send.pressed.connect(func(): app.send_book(app.store.find_book(app.shelf_selection())))
 	var settings := InkUI.button("SETTINGS", "dark")
 	settings.tooltip_text = "Writing font, text size, display size, spellcheck (Ctrl+,)"
 	settings.pressed.connect(app.settings_dialog)
-	root.add_child(app.top_bar([["SHELF"]], [imp, settings]))
+	root.add_child(app.top_bar([["SHELF"]], [imp, send, settings]))
 
 	var main := InkUI.hbox(10)
 	main.size_flags_vertical = Control.SIZE_EXPAND_FILL
