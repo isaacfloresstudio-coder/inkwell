@@ -56,6 +56,8 @@ var saved_label: Label
 var ui_scale := 1.0
 var scale_forced := 0.0        # --ui-scale=<f> (screenshots/tests)
 var forced_size := BASE_SIZE   # --size=<w>x<h> logical window size with --ui-scale
+var shooting := false         # --shot: never go full screen (the window stays off-screen)
+var dev_root := false          # a test / sample library (root_override or --ink-root): never the real inbox or library list
 
 
 func _ready() -> void:
@@ -79,12 +81,14 @@ func _ready() -> void:
 	save_timer.timeout.connect(save_now)
 	add_child(save_timer)
 
-	var root_dir := root_override if not root_override.is_empty() else InkStore.default_root()
+	var root_dir := root_override if not root_override.is_empty() else last_library()
+	dev_root = not root_override.is_empty()
 	var start := ""
 	var shot := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--ink-root="):
 			root_dir = a.trim_prefix("--ink-root=")
+			dev_root = true
 		elif a.begins_with("--tapedeck-root="):
 			tapedeck_root_override = a.trim_prefix("--tapedeck-root=")
 		elif a.begins_with("--screen="):
@@ -108,6 +112,8 @@ func _ready() -> void:
 		root_dir = phone_root
 	store = InkStore.new(root_dir)
 	store.load_all()
+	if shot.is_empty():
+		_remember_library(store.root)   # (skips test and sample libraries)
 	if AppPhone.is_phone():
 		show_rhymes = false   # phone: the rhyme sheet opens from the key bar
 	words.load_file()
@@ -254,7 +260,7 @@ func share_activity() -> String:
 	if not bool(setting("pocketlog")):
 		return ""
 	var inbox := inbox_override if not inbox_override.is_empty() else InkActivity.default_inbox()
-	if inbox_override.is_empty() and store.root != InkStore.default_root():
+	if inbox_override.is_empty() and dev_root:
 		inbox = store.root.path_join(".pocketlog-inbox")   # test / sample libraries never touch the real inbox
 	return activity.write_pack(inbox, str(ProjectSettings.get_setting("application/config/version", "1.0")))
 
@@ -920,17 +926,7 @@ func settings_dialog() -> void:
 	var pl := InkUI.label("Shares days, minutes and word counts with PocketLog (for XP) via Documents/PocketLog Inbox/InkWell.plpack - never your words.", 14, InkUI.MUTED)
 	pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(pl)
-	v.add_child(InkUI.px("LIBRARY FOLDER", 8, InkUI.MUTED))
-	var row := InkUI.hbox(10)
-	var path := InkUI.label(AppPhone.show_path(store.root), 14, InkUI.TEXT)
-	path.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	path.clip_text = true
-	row.add_child(path)
-	var open := InkUI.button("OPEN FOLDER")
-	open.visible = not AppPhone.is_phone()   # (no file manager to open on a phone)
-	open.pressed.connect(func(): OS.shell_open(store.root))
-	row.add_child(open)
-	v.add_child(row)
+	library_section(v)
 	about_section(v)
 	var done := InkUI.button("DONE", "gold")
 	done.pressed.connect(close_overlay)
@@ -938,6 +934,106 @@ func settings_dialog() -> void:
 	end.add_child(InkUI.spacer())
 	end.add_child(done)
 	v.add_child(end)
+
+
+# ------------------------------------------------------------------ libraries
+
+## The library folders used on this device (newest first) live in its app data, not in a library.
+const LIBRARIES_FILE := "user://libraries.json"
+static var libraries_file_override := ""   # tests: a sandboxed list (remembering then works with root_override too)
+
+
+static func _libraries_path() -> String:
+	return libraries_file_override if not libraries_file_override.is_empty() else LIBRARIES_FILE
+
+
+static func _libraries() -> Dictionary:
+	var p := _libraries_path()
+	var d = JSON.parse_string(InkStore.read_text(p)) if FileAccess.file_exists(p) else null
+	return d if d is Dictionary and d.get("recent") is Array else {"recent": []}
+
+
+## The library used last (if its folder is still there), else Documents/InkWell.
+static func last_library() -> String:
+	for p in _libraries().get("recent", []):
+		if DirAccess.dir_exists_absolute(str(p)):
+			return str(p)
+	return InkStore.default_root()
+
+
+func _remember_library(path: String) -> void:
+	if dev_root and libraries_file_override.is_empty():
+		return   # test and sample libraries never go on the real list
+	var d := _libraries()
+	var recent: Array = (d.get("recent", []) as Array).filter(func(p): return str(p) != path)
+	recent.push_front(path)
+	d["recent"] = recent.slice(0, 10)
+	InkStore.write_atomic(ProjectSettings.globalize_path(_libraries_path()), JSON.stringify(d, "\t"))
+
+
+## Switches to another library folder (an empty folder becomes a new library with Scratch).
+func open_library(path: String) -> void:
+	if path.is_empty():
+		return
+	show_shelf()   # saves and leaves the open page while it still belongs to the old library
+	close_overlay()
+	store = InkStore.new(path)
+	store.load_all()
+	words = InkWords.new()   # (the personal dictionary belongs to the library)
+	words.load_file()
+	words.load_user_dictionary(store.root.path_join(".inkwell/dictionary.txt"))
+	activity = InkActivity.new(store.root)
+	_remember_library(store.root)
+	shelf_book = ""
+	book_id = ""
+	show_shelf()
+	flash("Opened " + AppPhone.show_path(store.root))
+
+
+## Settings > LIBRARY FOLDER: where this library lives, CHANGE FOLDER... and the recent ones.
+func library_section(v: VBoxContainer) -> void:
+	var phone := AppPhone.is_phone()
+	v.add_child(InkUI.px("LIBRARY FOLDER", 8, InkUI.MUTED))
+	var row := InkUI.hbox(10)
+	var path := InkUI.label(AppPhone.show_path(store.root), 14, InkUI.TEXT)
+	path.name = "LibraryPath"
+	path.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	path.clip_text = true
+	path.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	path.tooltip_text = AppPhone.show_path(store.root)
+	row.add_child(path)
+	v.add_child(row)
+	if phone:   # (a phone has one library, chosen at first start; no file manager to open)
+		return
+	var buttons := InkUI.hbox(10)
+	var change := InkUI.button("CHANGE FOLDER...")
+	change.name = "ChangeFolder"
+	change.tooltip_text = "Open another library folder - an empty folder starts a new library"
+	change.pressed.connect(func():
+		_file_dialog("Open an InkWell library folder", "", DisplayServer.FILE_DIALOG_MODE_OPEN_DIR, open_library, store.root.get_base_dir()))
+	buttons.add_child(change)
+	var open := InkUI.button("OPEN FOLDER")
+	open.name = "OpenLibraryFolder"
+	open.tooltip_text = "Show the files in Explorer"
+	open.pressed.connect(func(): OS.shell_open(store.root))
+	buttons.add_child(open)
+	buttons.add_child(InkUI.spacer())
+	v.add_child(buttons)
+	var recent: Array = (_libraries().get("recent", []) as Array).filter(func(p): return str(p) != store.root and DirAccess.dir_exists_absolute(str(p)))
+	if not recent.is_empty():
+		v.add_child(InkUI.px("RECENT LIBRARIES", 8, InkUI.MUTED))
+		for i in recent.size():
+			var p := str(recent[i])
+			var b := InkUI.button(p.get_file().to_upper() + "   ·   " + AppPhone.show_path(p), "paper")
+			b.name = "Library%d" % i
+			b.clip_text = true
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.tooltip_text = "Open " + AppPhone.show_path(p)
+			b.pressed.connect(func(): open_library(p))
+			v.add_child(b)
+	var hint := InkUI.label("A library is a plain folder: each book is a folder of Markdown pages. Copy it to back it up.", 14, InkUI.MUTED)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(hint)
 
 
 ## Bottom of Settings: version, licence, privacy, and the LICENSES viewer.

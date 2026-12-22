@@ -78,7 +78,7 @@ A desktop notebook for lyrics, poems, and journal writing, built as part of the 
 ## 4. On disk
 
 ```
-Documents/InkWell/                       (root; changeable in Settings)
+Documents/InkWell/                       (root; Settings > LIBRARY FOLDER > CHANGE FOLDER..., recent ones in user://libraries.json)
   Scratch/book.json, Scratch/Scratch.md
   Night Drive/
     book.json                            {"id", "title", "kind", "colour", "note", "pages":[{"id","file"}], "created", "modified"}
