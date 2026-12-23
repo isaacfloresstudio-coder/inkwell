@@ -119,15 +119,23 @@ func _read_book(folder: String) -> Dictionary:
 	data["pages"] = data.get("pages", [])
 	# Pages the user dropped into the folder by hand (or whose entry was lost) join the end.
 	var known := {}
+	var ids := {}
 	for p in data.pages:
 		known[str(p.file)] = true
+		ids[str(p.id)] = true
 	var dir := DirAccess.open(folder)
 	var changed := false
 	if dir != null:
 		for f in dir.get_files():
 			if f.ends_with(".md") and not known.has(f):
 				var page := _parse_page(read_text(folder.path_join(f)))
-				data.pages.append({"id": page.get("id", new_id()), "file": f})
+				# (an id already listed - a page renamed on one device and edited on the other comes
+				# back from a sync as a second file - gets its own, or both would open the same page)
+				var pid := str(page.get("id", ""))
+				if pid.is_empty() or ids.has(pid):
+					pid = new_id()
+				ids[pid] = true
+				data.pages.append({"id": pid, "file": f})
 				changed = true
 	# ... and entries whose file is gone are dropped.
 	var kept: Array = []
@@ -422,7 +430,22 @@ func touch_recent(book_id: String, page_id: String) -> void:
 	save_state()
 
 
-## Summary for lists: title, first line, word count, status, updated.
+static var _conflict_re: RegEx
+
+
+## A sync conflict copy's file name ("Night Drive (conflict PC 2026-12-22).md", "... 2026-12-22) 2.md"):
+## {original: "Night Drive.md", peer: "PC", date: "2026-12-22"}; {} for any other file.
+static func conflict_of(file: String) -> Dictionary:
+	if _conflict_re == null:
+		_conflict_re = RegEx.create_from_string("^(.*) \\(conflict (.+) (\\d{4}-\\d{2}-\\d{2})\\)(?: \\d+)?(\\.[A-Za-z0-9]+)$")
+	var m := _conflict_re.search(file)
+	if m == null:
+		return {}
+	return {"original": m.get_string(1) + m.get_string(4), "peer": m.get_string(2), "date": m.get_string(3)}
+
+
+## Summary for lists: title, first line, word count, status, updated; "conflict" = the peer's name
+## when the page is a sync conflict copy ("" otherwise).
 func page_summary(book: Dictionary, entry: Dictionary) -> Dictionary:
 	var page := _parse_page(read_text(page_path(book, entry)))
 	var first := ""
@@ -432,7 +455,8 @@ func page_summary(book: Dictionary, entry: Dictionary) -> Dictionary:
 			first = l
 			break
 	return {"id": entry.id, "title": page.title if not str(page.title).is_empty() else str(entry.file).get_basename(),
-		"first": first, "words": word_count(page.body), "status": page.status, "updated": page.updated}
+		"first": first, "words": word_count(page.body), "status": page.status, "updated": page.updated,
+		"conflict": str(conflict_of(str(entry.file)).get("peer", ""))}
 
 
 static func word_count(text: String) -> int:

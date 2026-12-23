@@ -128,6 +128,9 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 	head.add_child(dot)
 	head.move_child(dot, 0)
 	col.add_child(InkUI.margin(head, 14 if not phone else 8, 12 if not phone else 6, 14 if not phone else 8, 4))
+	var cf := InkStore.conflict_of(str(app.page.get("file", "")))
+	if not cf.is_empty():   # a sync conflict copy: whose version, and KEEP THIS ONE / DELETE THIS ONE
+		col.add_child(_conflict_bar(app, book, cf))
 
 	var editor := InkLyricEdit.new(app.words)
 	editor.name = "Editor"
@@ -203,6 +206,43 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 	_refresh_status(app)
 	_refresh_rhymes(app)
 	editor.grab_focus.call_deferred()
+
+
+## A sync conflict copy: whose version this is, and the two ways out (keep this one / delete it).
+static func _conflict_bar(app: InkApp, book: Dictionary, cf: Dictionary) -> Control:
+	var phone := AppPhone.is_phone()
+	var has_other: bool = book.pages.any(func(e): return str(e.file) == str(cf.original))
+	var bar := PanelContainer.new()
+	bar.name = "ConflictBar"
+	bar.add_theme_stylebox_override("panel", InkUI.pad_box(InkUI.GOLD_LIGHT, InkUI.PLUM, 10 if not phone else 8, 8))
+	var v := InkUI.vbox(8)
+	bar.add_child(v)
+	var other := str(cf.original).get_basename()
+	if str(book.kind) == "journal":
+		other = InkJournal.short_date(other)
+	var text := "%s's version, kept by the sync on %s because this page changed on both. The other version is \"%s\": keep the one you want." \
+		% [str(cf.peer), InkJournal.short_date(str(cf.date)), other]
+	if not has_other:
+		text = "%s's version, kept by the sync on %s. The other version was deleted - keep this one to make it the page again." % [str(cf.peer), InkJournal.short_date(str(cf.date))]
+	var l := InkUI.label(text, 14 if not phone else 13, InkUI.INK)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 120
+	v.add_child(l)
+	var row := InkUI.hbox(8)
+	var keep := InkUI.button("KEEP THIS ONE", "gold")
+	keep.name = "ConflictKeep"
+	keep.tooltip_text = ("Puts this text into \"%s\" (its old text stays in that page's history) and removes this copy" % other) if has_other else "Makes this the page"
+	keep.pressed.connect(func(): app.resolve_conflict(true))
+	row.add_child(keep)
+	if has_other:
+		var del := InkUI.button("DELETE THIS ONE", "red")
+		del.name = "ConflictDelete"
+		del.tooltip_text = "Moves this copy to .trash; \"%s\" stays as it is" % other
+		del.pressed.connect(func(): app.resolve_conflict(false))
+		row.add_child(del)
+	row.add_child(InkUI.spacer())
+	v.add_child(row)
+	return InkUI.margin(bar, 14 if not phone else 8, 6, 14 if not phone else 8, 4)
 
 
 ## Phone: the keys a lyric page needs that the phone keyboard hides ([ ] for section tags, Tab

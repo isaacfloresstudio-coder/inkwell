@@ -119,6 +119,9 @@ func run() -> void:
 	InkApp.export_dir_override = sent
 	InkApp.tapedeck_root_override = dir.path_join("no-tapedeck")   # never the real TapeDeck library
 	DirAccess.make_dir_recursive_absolute(InkApp.tapedeck_root_override)
+	InkSync.user_dir_override = OS.get_user_data_dir().path_join("phone_test_sync")   # never the real pair files
+	InkSync.discovery_port_override = 48000 + randi() % 900   # ... and no broadcast on the real Wi-Fi
+	InkSync.discovery_targets = ["127.0.0.1"]
 	AppPhone.simulate = true
 	root.size = Vector2i(400, 860)
 	app = preload("res://scenes/app.tscn").instantiate()
@@ -290,6 +293,32 @@ func run() -> void:
 		await tap(today_btn)
 		if app.screen != "page" or str(app.page.title) != Time.get_date_string_from_system():
 			fail("TODAY opens today's entry (%s)" % app.page.get("title", ""))
+
+	# --- Wi-Fi sync: SYNC on the shelf bar, every sync dialog and a conflict copy's banner fit
+	app.show_shelf()
+	await frames(3)
+	var sync_btn := node("ShelfSync")
+	if sync_btn == null or not sync_btn.is_visible_in_tree():
+		fail("SYNC is on the phone shelf's top bar (not only in MORE)")
+	await dialog_fits("the pairing screen", app.sync.pair_dialog)
+	await dialog_fits("the code dialog", func(): app.sync.code_dialog({"ip": "192.168.1.20", "port": 47811, "name": "PC"}))
+	await dialog_fits("the first-sync choice", func(): app.sync.first_sync_dialog(SyncPlan.MODE_COMBINE))
+	await dialog_fits("sync progress", func(): app.sync.progress_overlay())
+	await dialog_fits("a sync error", func(): app.sync.result_dialog({"ok": false, "error": "unreachable", "message": app.sync.client.message_for("unreachable")}))
+	var songs: Dictionary = app.store.create_book("Songs", "lyrics", 0, "")
+	var orig := app.store.create_page(songs, "Night Drive")
+	var copy_rel := "Songs/Night Drive (conflict PC 2026-12-22).md"
+	var ad := SyncAdapterInkWell.new()
+	SyncManifest.write_bytes_atomic(app.store.root.path_join(copy_rel), ad.conflict_copy_bytes(copy_rel, InkStore.read_text(app.store.page_path(songs, orig)).to_utf8_buffer()))
+	ad.register_conflict_copy(app.store.root, copy_rel, "Songs/Night Drive.md")
+	app.reload_from_disk([copy_rel])
+	await frames(2)
+	await dialog_fits("the sync result with conflict copies", func(): app.sync.result_dialog({"ok": true, "message": "SYNCED: 1 up, 2 down", "notice": ad.conflict_notice(1), "changed": [copy_rel]}))
+	var cs: Dictionary = app.store.find_book(songs.id)
+	app.open_page(cs.id, str(cs.pages[1].id))
+	await fits("a conflict copy with its banner")
+	if node("ConflictBar") == null:
+		fail("a conflict copy shows its KEEP / DELETE banner")
 
 	InkApp.export_dir_override = ""
 	AppPhone.simulate = false

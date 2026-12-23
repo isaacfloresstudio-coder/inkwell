@@ -118,6 +118,10 @@ static func _row(app: InkApp, book: Dictionary, i: int) -> Control:
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
 	var t := InkUI.label(str(sum.title), 17, InkUI.HEADING)
+	if not str(sum.conflict).is_empty():   # a sync conflict copy: whose version it is
+		t.text += "  ·  %s's version" % str(sum.conflict)
+		t.add_theme_color_override("font_color", InkUI.PLUM)
+		b.name = "Page_%s (%s)" % [str(sum.title), str(sum.conflict)]
 	t.clip_text = true
 	texts.add_child(t)
 	var first := InkUI.label(str(sum.first) if not str(sum.first).is_empty() else "empty", 14, InkUI.MUTED)

@@ -152,6 +152,9 @@ static func _page_row(app: InkApp, book: Dictionary, entry: Dictionary, current:
 	var title := str(sum.title)
 	b.text = InkJournal.short_date(title) if journal else title
 	b.name = "SidePage_" + title
+	if not str(sum.conflict).is_empty():   # a sync conflict copy
+		b.text += "  ·  %s's" % str(sum.conflict)
+		b.name = "SidePage_%s (%s)" % [title, str(sum.conflict)]
 	b.tooltip_text = title
 	b.add_theme_font_size_override("font_size", 14)
 	_row_style(b, current, 50)
