@@ -16,7 +16,7 @@ extends Node
 ##   POST   /backup                 copies the library to .backups/before-first-sync <time>/
 ## Every request except /hello and /pair/* carries X-Sync-Device, X-Sync-Ts, X-Sync-Nonce and X-Sync-Auth
 ## (SyncPairing.request_auth); responses to them carry X-Sync-Auth (SyncPairing.response_auth).
-## Writes land in "<path>.sync-tmp" and are renamed over the target.
+## Writes land in a scratch file ("a.sync-tmp.md") and are renamed over the target.
 ##
 ## Usage (app):
 ##   var host := SyncHost.new(); add_child(host)
@@ -286,7 +286,7 @@ func _begin_body(c: Conn, rest: PackedByteArray) -> void:
 	if route == "PUT /file":
 		var abs_path := root.path_join(str(c.query.p))
 		DirAccess.make_dir_recursive_absolute(abs_path.get_base_dir())
-		c.tmp_path = abs_path + ".sync-tmp"
+		c.tmp_path = SyncManifest.scratch_for(abs_path)
 		c.body_file = FileAccess.open(c.tmp_path, FileAccess.WRITE)
 		if c.body_file == null:
 			c.tmp_path = ""

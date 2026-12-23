@@ -426,7 +426,7 @@ func _count_files(dir: String, suffix: String) -> int:
 		return 0
 	d.include_hidden = true
 	for f in d.get_files():
-		if f.ends_with(suffix):
+		if f.contains(suffix):   # old "a.md.sync-tmp" and new "a.sync-tmp.md"
 			n += 1
 	for sub in d.get_directories():
 		n += _count_files(dir.path_join(sub), suffix)
