@@ -10,7 +10,8 @@ extends Control
 ## Ctrl+J jot in Scratch, Ctrl+R rhyme panel, Ctrl+1..5 section tags, Ctrl+, settings,
 ## Ctrl+H page history, Ctrl+Shift+F search every book, F11 focus mode, Esc back, Ctrl+S save now.
 ## Opening an .inkbook file with InkWell imports it.
-## Dev args (after --): --ink-root=<dir>  --screen=shelf|book|page|newbook|jump|settings|focus  --shot=<png>
+## Dev args (after --): --ink-root=<dir>  --screen=shelf|book|page|newbook|jump|settings|settings-sync|focus  --shot=<png>
+##   --sync-local (sync only on 127.0.0.1, any free port: screenshots)  --sync-user=<dir> (pair files there, not user://)
 
 const SAVE_DELAY := 0.4
 const SNAPSHOT_EVERY_MS := 10 * 60 * 1000
@@ -58,6 +59,8 @@ var scale_forced := 0.0        # --ui-scale=<f> (screenshots/tests)
 var forced_size := BASE_SIZE   # --size=<w>x<h> logical window size with --ui-scale
 var shooting := false         # --shot: never go full screen (the window stays off-screen)
 var dev_root := false          # a test / sample library (root_override or --ink-root): never the real inbox or library list
+var sync: InkSync              # Wi-Fi sync with the phone / the PC (scripts/app_sync.gd)
+var _rebuild_pending := false  # a sync changed files while a dialog was open: rebuild once it closes
 
 
 func _ready() -> void:
@@ -102,6 +105,13 @@ func _ready() -> void:
 		elif a.begins_with("--size="):
 			var wh := a.trim_prefix("--size=").split("x")
 			forced_size = Vector2(wh[0].to_float(), wh[1].to_float())
+		elif a == "--sync-local":
+			InkSync.bind_override = "127.0.0.1"
+			InkSync.port_override = 0
+			InkSync.discovery_port_override = 48000 + randi() % 900
+			InkSync.discovery_targets = ["127.0.0.1"]
+		elif a.begins_with("--sync-user="):
+			InkSync.user_dir_override = a.trim_prefix("--sync-user=")
 	InkUI.style_menus(theme)   # again: --phone (above) makes menu rows taller
 	# Phone: Documents/InkWell needs "All files access"; ask once where the library should live.
 	if root_override.is_empty() and shot.is_empty() and AppPhone.is_android():
@@ -120,6 +130,10 @@ func _ready() -> void:
 	words.load_file()
 	words.load_user_dictionary(store.root.path_join(".inkwell/dictionary.txt"))
 	activity = InkActivity.new(store.root)
+	sync = InkSync.new()
+	sync.name = "Sync"
+	add_child(sync)
+	sync.setup(self)
 	apply_ui_scale(true, shot.is_empty() and root_override.is_empty())
 
 	# Reopen where you left off.
@@ -139,6 +153,12 @@ func _ready() -> void:
 		jump_dialog()
 	elif start == "settings":
 		settings_dialog()
+	elif start == "settings-sync":   # (screenshots: Settings scrolled to SYNC WITH PHONE)
+		settings_dialog()
+		var sec: Control = overlay.find_child("SyncSection", true, false)
+		get_tree().create_timer(0.2).timeout.connect(func():
+			if is_instance_valid(sec):
+				(overlay.find_children("*", "ScrollContainer", true, false)[0] as ScrollContainer).ensure_control_visible(sec))
 	elif start == "licenses":
 		licenses_dialog()
 	elif start == "focus":
@@ -442,8 +462,11 @@ func open_history() -> void:
 	InkHistoryScreen.build(self, root_box)
 
 
-## A short message in the top bar area (bottom-right toast).
-func flash(text: String) -> void:
+## A short message in the top bar area (bottom-right toast). One at a time: a new one replaces it.
+func flash(text: String, seconds: float = 4.0) -> void:
+	var old := get_node_or_null("Flash")
+	if old != null:
+		old.free()
 	var l := InkUI.label(text, 14, InkUI.INK)
 	l.add_theme_stylebox_override("normal", InkUI.pad_box(InkUI.GOLD_LIGHT, InkUI.INK, 12, 8))
 	l.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -452,8 +475,11 @@ func flash(text: String) -> void:
 	l.offset_right = -24
 	l.offset_bottom = -24
 	l.name = "Flash"
+	if text.length() > 60:   # (a long notice wraps instead of running off a narrow window)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = minf(520.0, get_viewport_rect().size.x - 48.0)
 	add_child(l)
-	get_tree().create_timer(4.0).timeout.connect(func(): if is_instance_valid(l): l.queue_free())
+	get_tree().create_timer(seconds).timeout.connect(func(): if is_instance_valid(l): l.queue_free())
 	print("FLASH ", text)
 
 
@@ -688,6 +714,127 @@ func _reload_if_changed_outside() -> void:
 		return
 	if FileAccess.get_modified_time(store.page_path(book, entry)) != int(page.mtime):
 		_save_caret_then(func(): open_page(book_id, str(page.id)))
+
+
+# ------------------------------------------------------------------ after a sync
+
+## The open page as a library-relative path ("Songs/Night Drive.md"), "" if no page is open.
+func open_page_rel() -> String:
+	if not screen in ["page", "history"] or page.is_empty() or store == null:
+		return ""
+	var book := current_book()
+	var e := store.page_entry(book, str(page.get("id", "")))
+	if e.is_empty():
+		return ""
+	return str(book.folder).get_file() + "/" + str(e.file)
+
+
+## A sync wrote `changed` (library-relative paths): books, settings and the personal dictionary
+## come back from disk. The open page reopens if it changed and has no unsaved edits (unsaved
+## edits are saved before the PC answers a sync, so this is the normal case); other screens are
+## rebuilt - after the open dialog closes, if there is one (rebuilding frees dialogs).
+func reload_from_disk(changed: Array) -> void:
+	var rel := open_page_rel()
+	store = InkStore.new(store.root)
+	store.load_all()
+	if SyncAdapterInkWell.DICTIONARY_PATH in changed:
+		words.user_words.clear()
+		words.load_user_dictionary(store.root.path_join(".inkwell/dictionary.txt"))
+	if screen == "page" and not rel.is_empty() and not rel in changed and not store.page_entry(current_book(), str(page.id)).is_empty():
+		_refresh_lists_after_sync()
+		return   # (the page you're on didn't change: leave it, caret and all)
+	if screen == "history":
+		return
+	if overlay != null and is_instance_valid(overlay):
+		_rebuild_pending = true
+		return
+	_rebuild_after_sync()
+
+
+## The open page didn't change but its book's list may have (a new page, a conflict copy): the
+## sidebar is rebuilt in place, the editor is left alone.
+func _refresh_lists_after_sync() -> void:
+	var side := root_box.find_child("Sidebar", true, false)
+	if side == null or side.is_queued_for_deletion():
+		return
+	var fresh := InkSidebar.build(self)
+	var parent := side.get_parent()
+	var at := side.get_index()
+	parent.remove_child(side)
+	side.queue_free()
+	parent.add_child(fresh)
+	parent.move_child(fresh, at)
+	fresh.visible = sidebar_visible()
+
+
+func _rebuild_after_sync() -> void:
+	if screen == "page" or screen == "history":
+		if store.page_entry(current_book(), str(page.get("id", ""))).is_empty():
+			dirty = false
+			page = {}
+			editor = null
+			if current_book().is_empty():
+				show_shelf()
+			else:
+				open_book(book_id)
+		elif not dirty:
+			var pid := str(page.id)
+			_save_caret_then(func(): open_page(book_id, pid))
+		return
+	rebuild()
+
+
+## state.json arrived from the phone: take its settings now, so a later save can't write the old
+## ones back (this device's own keys - last page, window, text size - were kept by the sync).
+func reload_state_from_disk() -> void:
+	var s = JSON.parse_string(InkStore.read_text(store.root.path_join(SyncAdapterInkWell.STATE_PATH)))
+	if s is Dictionary:
+		store.state = {"last_book": "", "last_page": "", "recent": []}.merged(s, true)
+
+
+## A sync conflict copy's banner. keep_copy: its text goes into the original page (the text it
+## replaces stays in that page's history); else the copy moves to .trash.
+func resolve_conflict(keep_copy: bool) -> void:
+	var book := current_book()
+	var cf := InkStore.conflict_of(str(page.get("file", "")))
+	if book.is_empty() or cf.is_empty():
+		return
+	save_now()
+	var copy_id := str(page.id)
+	var orig := {}
+	for e in book.pages:
+		if str(e.file) == str(cf.original):
+			orig = e
+	var mine := store.load_page(book, copy_id)
+	dirty = false
+	page = {}
+	editor = null
+	title_edit = null
+	if keep_copy and orig.is_empty():
+		# the other version is gone: this copy simply becomes the page
+		var entry := store.page_entry(book, copy_id)
+		if DirAccess.rename_absolute(store.page_path(book, entry), str(book.folder).path_join(str(cf.original))) == OK:
+			entry.file = str(cf.original)
+			store.save_book(book)
+		open_page(book.id, copy_id)
+		flash("Kept this version")
+		return
+	if keep_copy:
+		var op := store.load_page(book, str(orig.id))
+		store.snapshot(book, str(orig.id))   # (the version you didn't keep: in its history)
+		op.body = mine.body
+		for k in ["status", "tapedeck", "tapedeck_song"]:
+			if mine.has(k):
+				op[k] = mine[k]
+			elif k != "status":
+				op.erase(k)
+		store.save_page(book, op)
+	store.trash_page(book, copy_id)
+	if orig.is_empty():
+		open_book(book.id)
+	else:
+		open_page(book.id, str(orig.id))
+	flash("Kept this version. The other one is in this page's history." if keep_copy else "Deleted that version. This one stays.")
 
 
 # ------------------------------------------------------------------ keys
@@ -945,8 +1092,10 @@ func settings_dialog() -> void:
 	pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(pl)
 	library_section(v)
+	sync.settings_section(v)
 	about_section(v)
 	var done := InkUI.button("DONE", "gold")
+	done.name = "SettingsDone"
 	done.pressed.connect(close_overlay)
 	var end := InkUI.hbox(0)
 	end.add_child(InkUI.spacer())
@@ -1001,6 +1150,7 @@ func open_library(path: String) -> void:
 	words.load_file()
 	words.load_user_dictionary(store.root.path_join(".inkwell/dictionary.txt"))
 	activity = InkActivity.new(store.root)
+	sync.library_changed()
 	_remember_library(store.root)
 	shelf_book = ""
 	book_id = ""
@@ -1062,7 +1212,7 @@ func about_section(v: VBoxContainer) -> void:
 	v.add_child(rule)
 	v.add_child(InkUI.px("ABOUT", 8, InkUI.MUTED))
 	var version := str(ProjectSettings.get_setting("application/config/version", ""))
-	var about := InkUI.label("%s%s  ·  © 2026 Isaac Flores  ·  free and open source (MIT licence). No accounts and no tracking; the only internet use is the optional update check below." % ["InkWell", (" " + version) if not version.is_empty() else ""], 14, InkUI.TEXT)
+	var about := InkUI.label("%s%s  ·  © 2026 Isaac Flores  ·  free and open source (MIT licence). No accounts and no tracking; the only internet use is the optional update check below (SYNC WITH %s stays on your own Wi-Fi, between your own devices)." % ["InkWell", (" " + version) if not version.is_empty() else "", "PC" if AppPhone.is_phone() else "PHONE"], 14, InkUI.TEXT)
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(about)
 	if not OS.has_feature("mobile"):   # (updates are Windows downloads)
@@ -1209,7 +1359,8 @@ func _overlay(width: int) -> VBoxContainer:
 	# scrolled to its end, wheel events fall through to the scrim and used to close it.
 	scrim.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
-			close_overlay()
+			if not scrim.has_meta("sticky"):   # (a running sync's progress stays up)
+				close_overlay()
 		elif e is InputEventMouseButton:
 			scrim.accept_event())
 	add_child(scrim)
@@ -1244,8 +1395,17 @@ func list_height(reserved: float) -> float:
 
 func close_overlay() -> void:
 	if overlay != null and is_instance_valid(overlay):
+		if overlay.has_meta("on_close"):
+			(overlay.get_meta("on_close") as Callable).call()
 		overlay.queue_free()
 	overlay = null
+	if _rebuild_pending:   # a sync changed files while the dialog was open
+		_rebuild_pending = false
+		(func():
+			if overlay == null:
+				_rebuild_after_sync()
+			else:
+				_rebuild_pending = true).call_deferred()
 	if editor != null:
 		editor.grab_focus.call_deferred()
 

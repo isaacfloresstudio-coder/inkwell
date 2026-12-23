@@ -175,6 +175,11 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 		col.offset_top = 8
 		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var t := InkUI.label("%s  -  %d words" % [long_date(str(sum.title)), sum.words], 16, InkUI.HEADING)
+		if not str(sum.conflict).is_empty():   # a sync conflict copy of that day: say whose version it is
+			t.text = "%s  ·  %s'S VERSION" % [long_date(str(sum.title)), str(sum.conflict).to_upper()]
+			t.add_theme_color_override("font_color", InkUI.PLUM)
+			t.name = "ConflictRow"
+			row.name = "ConflictEntry"
 		t.clip_text = true
 		t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		t.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -18,9 +18,18 @@ static func build(app: InkApp, root: VBoxContainer) -> void:
 	send.tooltip_text = "Pack the selected book into one file (every page and its history) to move it to another device or keep as a backup - saved in %s" % ("Download" if AppPhone.is_phone() else "Documents/InkWell Exports")
 	send.pressed.connect(func(): app.send_book(app.store.find_book(app.shelf_selection())))
 	var settings := InkUI.button("SETTINGS", "dark")
-	settings.tooltip_text = "Writing font, text size, display size, spellcheck (Ctrl+,)"
+	settings.name = "ShelfSettings"
+	settings.tooltip_text = "Writing font, text size, display size, spellcheck, sync with your phone (Ctrl+,)"
 	settings.pressed.connect(app.settings_dialog)
-	root.add_child(app.top_bar([["SHELF"]], [imp, send, settings]))
+	var buttons: Array = [imp, send, settings]
+	if AppPhone.is_phone():   # SYNC with the PC (pairs first if needed); never folded into MORE
+		var sy := InkUI.button("SYNC", "dark")
+		sy.name = "ShelfSync"
+		sy.tooltip_text = "Sync this library with InkWell on your PC, over your Wi-Fi"
+		sy.set_meta("pin", true)
+		sy.pressed.connect(func(): app.sync.sync_tap())
+		buttons.append(sy)
+	root.add_child(app.top_bar([["SHELF"]], buttons))
 
 	var main := InkUI.hbox(10)
 	main.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -208,6 +217,9 @@ static func _page_row(app: InkApp, book: Dictionary, sum: Dictionary, i: int, la
 	var b := Button.new()
 	var title := InkJournal.short_date(str(sum.title)) if journal else str(sum.title)
 	b.name = "CardPage_" + str(sum.title)
+	if not str(sum.conflict).is_empty():   # a sync conflict copy
+		title += "  ·  %s's version" % str(sum.conflict)
+		b.name = "CardPage_%s (%s)" % [str(sum.title), str(sum.conflict)]
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.tooltip_text = ("Where you left off - " if last else "") + (str(sum.first) if not str(sum.first).is_empty() else "Open")
@@ -266,6 +278,24 @@ static func _footer(app: InkApp) -> Control:
 	path.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	path.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(path)
+	# "phone synced 2 min ago" (PC) / "last synced ..." (phone); nothing until something is paired.
+	var st := app.sync.footer_text() if app.sync != null else ""
+	if not st.is_empty():
+		var sl := InkUI.label(st, 13, InkUI.GOLD_LIGHT)
+		sl.name = "SyncStatus"
+		sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		sl.mouse_filter = Control.MOUSE_FILTER_PASS
+		sl.tooltip_text = "Wi-Fi sync with your %s: SETTINGS > SYNC WITH %s" % (["phone", "PHONE"] if not AppPhone.is_phone() else ["PC", "PC"])
+		row.add_child(sl)
+		var tick := Timer.new()   # ("2 min ago" keeps up while the shelf is open)
+		tick.wait_time = 30.0
+		tick.autostart = true
+		tick.timeout.connect(func(): sl.text = app.sync.footer_text())
+		sl.add_child(tick)
+		if AppPhone.is_phone():   # (no room for both on a phone: the folder is in SETTINGS)
+			label.visible = false
+			path.visible = false
+			sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var open := InkUI.button("OPEN FOLDER", "dark")
 	open.visible = not AppPhone.is_phone()   # (no file manager to open on a phone)
 	open.name = "OpenFolder"
