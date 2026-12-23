@@ -739,6 +739,7 @@ func result_dialog(r: Dictionary) -> void:
 	foot.add_child(InkUI.spacer())
 	var done := InkUI.button("OK", "gold")
 	done.name = "SyncResultOk"
+	done.custom_minimum_size.x = 96   # (a two-letter button is still a thumb-sized target)
 	done.pressed.connect(app.close_overlay)
 	foot.add_child(done)
 
