@@ -37,6 +37,8 @@ const MESSAGES := {
 	"pairing_closed": "The PC isn't pairing right now. Open SETTINGS > SYNC WITH PHONE on the PC.",
 	"bad_host": "That PC didn't prove it knows the code. Try again.",
 	"bad_mode": "Unknown first-sync choice.",
+	"local_write_lost": "This phone wrote %s but can't see it afterwards (storage permission). Nothing was deleted; the sync stopped.",
+	"unreadable": "Can't read %s on this device. Nothing was deleted; the sync stopped.",
 	"error": "The sync failed: %s",
 }
 
@@ -47,6 +49,9 @@ var timeout_ms := 15000
 var discovery_port := SyncPairing.DISCOVERY_PORT
 ## Test hook: after this many file transfers the next one fails like a dropped connection.
 var abort_after := -1
+## Test hook: called with the absolute path after a download lands (deleting the file there
+## simulates Android hiding a file the app just wrote).
+var after_download_for_test := Callable()
 
 var _host := ""
 var _port := 0
@@ -227,6 +232,7 @@ func _sync(host: String, port: int, peer_id: String, first_mode: String) -> Dict
 	elif str(lib.library_id) != str(remote.get("library_id", "")):
 		return _result_fail(res, "different_library")
 	var working: Dictionary = stored if stored is Dictionary else {}
+	var written_here: Array = []   # files this sync wrote locally: a later scan must see them
 	var converged := false
 	for rnd in MAX_ROUNDS:
 		if rnd > 0:
@@ -234,7 +240,15 @@ func _sync(host: String, port: int, peer_id: String, first_mode: String) -> Dict
 			if not r.error.is_empty():
 				return _result_fail(res, r.error, str(r.get("detail", "")))
 			remote = r.data
-		var local := SyncManifest.build(root, adapter.excludes(), adapter)
+		var unreadable: Array = []
+		var local := SyncManifest.build(root, adapter.excludes(), adapter, true, unreadable)
+		if not unreadable.is_empty():
+			return _result_fail(res, "unreadable", str(unreadable[0]))
+		# a file we just wrote that the scan can't see would plan as "deleted here" and be
+		# deleted on the PC: stop instead (nothing committed, the old base stays)
+		for w in written_here:
+			if not local.has(w):
+				return _result_fail(res, "local_write_lost", str(w))
 		var plan := SyncPlan.plan(working, local, remote.files, mode if rnd == 0 else "")
 		if plan.actions.is_empty():
 			working = plan.base
@@ -248,6 +262,8 @@ func _sync(host: String, port: int, peer_id: String, first_mode: String) -> Dict
 			var out: Dictionary = await _do(a, peer_name, remote.files, res)
 			if not out.error.is_empty():
 				return _result_fail(res, out.error, str(out.get("detail", "")))
+			if str(a.op) == "download" and not out.get("keep_old", false) and not written_here.has(a.path):
+				written_here.append(a.path)
 			if out.get("keep_old", false):
 				if working.has(a.path):
 					next[a.path] = working[a.path]
@@ -350,10 +366,10 @@ func _if(sha: String) -> String:
 	return "-" if sha.is_empty() else sha
 
 
-## GET the file into "<path>.sync-tmp", let the adapter shape it, rename it into place.
+## GET the file into its scratch path, let the adapter shape it, rename it into place.
 func _download(p: String) -> Dictionary:
 	var abs_path := root.path_join(p)
-	var tmp := abs_path + ".sync-tmp"
+	var tmp := SyncManifest.scratch_for(abs_path)
 	DirAccess.make_dir_recursive_absolute(abs_path.get_base_dir())
 	var r: Dictionary = await _req("GET", _file_target(p), PackedByteArray(), {}, true, tmp)
 	if not r.error.is_empty():
@@ -375,6 +391,8 @@ func _download(p: String) -> Dictionary:
 	if not SyncManifest.replace_with(tmp, abs_path):
 		DirAccess.remove_absolute(tmp)
 		return {"error": "error", "detail": "can't write " + p}
+	if after_download_for_test.is_valid():
+		after_download_for_test.call(abs_path)
 	return {"error": "", "sha": _local_sha(p)}
 
 
