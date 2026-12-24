@@ -27,8 +27,8 @@ func run() -> void:
 			["0.1.0", "0.1.0", false], ["v0.1.0", "0.1.0", false], ["0.0.9", "0.1.0", false], ["0.2.0-beta", "0.2.0", false]]:
 		if AppUpdate.is_newer(c[0], c[1]) != c[2]:
 			fail("is_newer(%s, %s) should be %s" % c)
-	if AppUpdate.current_version() != "0.1.0":
-		fail("config/version should be 0.1.0, is %s" % AppUpdate.current_version())
+	if AppUpdate.current_version() != "0.2.0":
+		fail("config/version should be 0.2.0, is %s" % AppUpdate.current_version())
 
 	var S = load("res://scripts/app.gd")
 	S.root_override = OS.get_user_data_dir().path_join("update_test_%d" % Time.get_ticks_usec())
@@ -55,14 +55,14 @@ func run() -> void:
 			fail("choosing CHECK WHEN ... STARTS should turn checks on")
 	app.close_overlay()
 
-	app.show_update_notice("0.2.0", "https://example.invalid/release")
+	app.show_update_notice("0.3.0", "https://example.invalid/release")
 	await frames()
 	var card = app.get_node_or_null("UpdateNotice")
 	if card == null:
 		fail("no update notice shown")
 	else:
 		var texts: Array = card.find_children("*", "Label", true, false).map(func(l): return l.text)
-		if not texts.any(func(t): return "0.2.0 is available" in t and "you have 0.1.0" in t):
+		if not texts.any(func(t): return "0.3.0 is available" in t and "you have 0.2.0" in t):
 			fail("notice text: %s" % [texts])
 		if card.find_child("UpdateDownload", true, false) == null:
 			fail("notice has no DOWNLOAD button")

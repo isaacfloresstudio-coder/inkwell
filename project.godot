@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="InkWell"
-config/version="0.1.0"
+config/version="0.2.0"
 run/main_scene="res://scenes/app.tscn"
 config/description="Lyric notebook - PocketLog suite"
 config/icon="res://assets/icon/icon_192.png"
