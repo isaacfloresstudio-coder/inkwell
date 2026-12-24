@@ -2,9 +2,9 @@
 
 Run python tools/build_desktop.py from this repository with Godot 4.7.2 on PATH or set GODOT to the executable. Install the matching standard export templates first. Outputs go to build/desktop. Windows and Android presets are unchanged.
 
-The macOS ZIP includes a Universal 2 app. Extract it and move InkWell.app into Applications. It has an ad-hoc signature only. Gatekeeper may block it. Use Developer ID signing and notarization for a public release. No security settings need to be changed for building.
+The macOS ZIP includes a Universal 2 app. Extract it and move InkWell.app into Applications. It has an ad-hoc signature only (no Developer ID or notarization), so Gatekeeper blocks the first launch until the user clicks Open Anyway in System Settings > Privacy & Security. No security settings need to be changed for building.
 
-Linux users on x86-64 can extract the tar.gz and launch ./InkWell/InkWell from the extraction directory. A graphical desktop is required. Both archives include the project license and third-party notices.
+Linux users on x86-64 can extract the tar.gz and launch ./InkWell/InkWell from the extraction directory. A graphical desktop is required. Every package (Windows, Linux and Mac) includes the project license, third-party notices and a README.txt for that platform, made from tools/release/README-<system>.txt with the version filled in. The Mac README walks through Open Anyway in Privacy & Security.
 
 ## Local verification · 2026-12-20
 
