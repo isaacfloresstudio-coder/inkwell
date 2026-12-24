@@ -2,7 +2,17 @@
 
 A desktop lyric notebook in the PocketLog suite's 8-bit style. Books sit on a shelf and pages are plain Markdown files in `Documents\InkWell`. It has syllable counts, rhyme-scheme letters and a rhyme panel.
 
+## Download and install
+Free downloads for Windows, macOS and Linux are on the [Releases page](https://github.com/isaacfloresstudio-coder/inkwell/releases/latest). There's no installer; each download has a README.txt with these steps. Your library is plain Markdown in `Documents/InkWell` on every system.
+- **Windows 10/11 (64-bit):** `InkWell-<version>-Windows-x86_64.zip`. Unzip it anywhere and double-click `InkWell.exe`. The app isn't code-signed yet, so Windows may say "Windows protected your PC": click **More info**, then **Run anyway** (once).
+- **macOS (Apple Silicon and Intel):** `InkWell-<version>-macOS-universal-adhoc.zip`. Unzip it and drag `InkWell.app` into Applications, then double-click it once; macOS says it can't open or check it. Open **System Settings > Privacy & Security**, scroll down to **Security**, click **Open Anyway** next to "InkWell was blocked...", and confirm with your password. After that it opens normally. (InkWell is free and isn't signed with a paid Apple developer certificate, which is why macOS asks.) If macOS asks to let InkWell use your Documents folder, click **Allow**.
+- **Linux (x86-64):** `InkWell-<version>-Linux-x86_64.tar.gz`. Extract it (`tar -xzf InkWell-<version>-Linux-x86_64.tar.gz`) and run `./InkWell/InkWell`. Your library is in `~/Documents/InkWell`.
+- **Updates:** turn on SETTINGS > ABOUT > UPDATES (off by default) to be told about new versions, then replace the app with the new download; your files stay put.
+- Release notes: [`docs/releases/`](docs/releases/).
+
+## Using and building it
 - Run: open the project in Godot 4.7, or double-click `build_exe.bat`, which produces `build\windows\InkWell.exe`.
+- Desktop packages: `python tools/build_desktop.py` (Linux tar.gz + macOS zip) and `python tools/desktop_ci.py windows` (Windows zip) write to `build/desktop/`, each with LICENSE.txt, THIRD_PARTY_NOTICES.txt and the README.txt from `tools/release/`; see `DESKTOP_BUILDS.md`. GitHub Actions (`.github/workflows/desktop.yml`) builds them and launches them on Windows, Ubuntu and both Mac architectures.
 - Phone: `build_apk.bat` produces `build\android\InkWell.apk`; `build_apk.bat install` puts it on a USB-connected Android phone. See DESIGN 6i.
 - Shelf (laid out like TapeDeck's library): click a book to see its pages in the card on the right, then click a page to open it. **Double-click**, **Enter** or **OPEN** opens the book where you left off; the dashed **+** after the last book makes a new one. The card also has **+ PAGE**, **EDIT** and **DELETE** (asks first). Keys: arrows pick a book, 1-9 open that page, F2 edits the book, Delete deletes it. Right-click a book for the same actions.
 - Section tags autofill: type `[` and a few letters (`[ch`, `[pre`, `[v`) and press **Tab** - it becomes `[Chorus]`, `[Pre-Chorus]`, `[Verse 2]` (verses number themselves), with the caret on the line below. `[` alone suggests what usually comes next (Verse -> Chorus -> Verse -> Bridge...). The suggestion shows greyed after the caret.
