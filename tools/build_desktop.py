@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 
@@ -23,12 +24,21 @@ def require(condition, reason):
         raise ValueError(reason)
 
 
+def readme(system):
+    """README.txt for one package: tools/release/README-<system>.txt with the version filled in."""
+    text = (ROOT / 'tools' / 'release' / ('README-' + system + '.txt')).read_text(encoding='utf8')
+    text = text.replace('\r\n', '\n').replace('{version}', VERSION)
+    require('{' not in text and VERSION in text, 'README template for ' + system)
+    return text.replace('\n', '\r\n' if system == 'Windows' else '\n').encode('utf8')
+
+
 def check_mac(z):
     prefix = APP + '.app/Contents/'
     info = plistlib.loads(z.read(prefix + 'Info.plist'))
     require(info['CFBundleShortVersionString'] == VERSION, 'version mismatch')
     require(info['CFBundleIdentifier'] == 'studio.isaacflores.' + APP.lower(), 'app ID')
     require(info['CFBundleExecutable'] == APP, 'executable name')
+    require(b'Open Anyway' in z.read('README.txt') and z.read('LICENSE.txt'), 'missing README or licence')
     require(z.read(prefix + 'Resources/' + APP + '.pck').startswith(b'GDPC'), 'missing pack')
     require(z.read(prefix + 'Resources/icon.icns').startswith(b'icns'), 'missing icon')
     require(z.read(prefix + '_CodeSignature/CodeResources'), 'missing resource seal')
@@ -68,12 +78,15 @@ def package(raw):
             dst.writestr(item, data)
         for doc in docs:
             dst.write(ROOT / doc, doc)
+        item = zipfile.ZipInfo('README.txt', time.localtime()[:6])
+        item.external_attr = 0o644 << 16
+        dst.writestr(item, readme('macOS'))
     with zipfile.ZipFile(mac) as z:
         require(z.testzip() is None, 'ZIP checksum failure')
         check_mac(z)
     with tarfile.open(linux, 'w:gz', compresslevel=6) as tar:
-        for name in [APP] + docs:
-            data = ((raw if name == APP else ROOT) / name).read_bytes()
+        files = [(name, ((raw if name == APP else ROOT) / name).read_bytes()) for name in [APP] + docs]
+        for name, data in files + [('README.txt', readme('Linux'))]:
             item = tarfile.TarInfo(APP + '/' + name)
             item.mode = 0o755 if name == APP else 0o644
             item.size = len(data)
@@ -82,6 +95,7 @@ def package(raw):
         item = tar.getmember(APP + '/' + APP)
         data = tar.extractfile(item).read()
         require(item.mode == 0o755, 'Linux permissions')
+        require(VERSION.encode() in tar.extractfile(APP + '/README.txt').read(), 'missing README')
         require(data.startswith(b'\x7fELF\x02\x01') and data[18:20] == b'\x3e\x00', 'expected Linux x86_64')
         require(data[-4:] == b'GDPC', 'missing embedded pack')
         offset = len(data)-12-struct.unpack_from('<Q', data, len(data)-12)[0]
