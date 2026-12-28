@@ -3,9 +3,9 @@
 A desktop lyric notebook in the PocketLog suite's 8-bit style. Books sit on a shelf and pages are plain Markdown files in `Documents\InkWell`. It has syllable counts, rhyme-scheme letters and a rhyme panel.
 
 ## Download and install
-Free downloads for Windows, macOS and Linux are on the [Releases page](https://github.com/isaacfloresstudio-coder/inkwell/releases/latest). There's no installer; each download has a README.txt with these steps. Your library is plain Markdown in `Documents/InkWell` on every system.
+Free downloads for Windows, Linux and Android are on the [Releases page](https://github.com/isaacfloresstudio-coder/inkwell/releases/latest). There's no installer; each download has a README.txt with these steps. Your library is plain Markdown in `Documents/InkWell` on every system.
 - **Windows 10/11 (64-bit):** `InkWell-<version>-Windows-x86_64.zip`. Unzip it anywhere and double-click `InkWell.exe`. The app isn't code-signed yet, so Windows may say "Windows protected your PC": click **More info**, then **Run anyway** (once).
-- **macOS (Apple Silicon and Intel):** `InkWell-<version>-macOS-universal-adhoc.zip`. Unzip it and drag `InkWell.app` into Applications, then double-click it once; macOS says it can't open or check it. Open **System Settings > Privacy & Security**, scroll down to **Security**, click **Open Anyway** next to "InkWell was blocked...", and confirm with your password. After that it opens normally. (InkWell is free and isn't signed with a paid Apple developer certificate, which is why macOS asks.) If macOS asks to let InkWell use your Documents folder, click **Allow**.
+- **macOS:** not on the releases yet. The Mac build (`InkWell-<version>-macOS-universal-adhoc.zip`, Apple Silicon and Intel) is made by CI and will be offered once it has passed its launch tests on a Mac.
 - **Linux (x86-64):** `InkWell-<version>-Linux-x86_64.tar.gz`. Extract it (`tar -xzf InkWell-<version>-Linux-x86_64.tar.gz`) and run `./InkWell/InkWell`. Your library is in `~/Documents/InkWell`.
 - **Updates:** turn on SETTINGS > ABOUT > UPDATES (off by default) to be told about new versions, then replace the app with the new download; your files stay put.
 - Release notes: [`docs/releases/`](docs/releases/).
